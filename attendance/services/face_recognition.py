@@ -10,11 +10,26 @@ logger = logging.getLogger("attendance")
 
 def verify_recognizer_model(model_path: Path | None = None) -> Path:
     path = Path(model_path or settings.FACE_RECOGNIZER_MODEL)
-    if not path.exists() or path.stat().st_size == 0:
-        raise FileNotFoundError(
-            f"SFace model file not found at {path}. Run 'python manage.py download_face_models'."
+    if path.exists() and path.stat().st_size > 0:
+        return path
+    if getattr(settings, "IS_VERCEL", False):
+        import urllib.request
+
+        fallback = Path("/tmp/face_attendance/models/face_recognition_sface_2021dec.onnx")
+        if fallback.exists() and fallback.stat().st_size > 0:
+            return fallback
+        fallback.parent.mkdir(parents=True, exist_ok=True)
+        url = (
+            "https://github.com/opencv/opencv_zoo/raw/main/models/"
+            "face_recognition_sface/face_recognition_sface_2021dec.onnx"
         )
-    return path
+        logger.info("Downloading SFace model to %s for serverless runtime...", fallback)
+        urllib.request.urlretrieve(url, fallback)
+        if fallback.exists() and fallback.stat().st_size > 0:
+            return fallback
+    raise FileNotFoundError(
+        f"SFace model file not found at {path}. Run 'python manage.py download_face_models'."
+    )
 
 
 class FaceRecognitionService:

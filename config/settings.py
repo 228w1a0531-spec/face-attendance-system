@@ -85,19 +85,25 @@ TEMPLATES = [
 ]
 
 WSGI_APPLICATION = "config.wsgi.application"
-ASGI_APPLICATION = "config.asgi.application"
 
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 if DATABASE_URL and importlib.util.find_spec("dj_database_url") is not None:
     import dj_database_url
 
+    _require_ssl = (
+        not DEBUG
+        and "localhost" not in DATABASE_URL
+        and "127.0.0.1" not in DATABASE_URL
+    )
     DATABASES = {
         "default": dj_database_url.parse(
             DATABASE_URL,
             conn_max_age=600,
-            ssl_require=not DEBUG,
+            ssl_require=_require_ssl,
         )
     }
+    DB_IS_EPHEMERAL = False
+    DB_BACKEND_LABEL = "PostgreSQL (Persistent)"
 else:
     _sqlite_path = Path("/tmp/db.sqlite3") if IS_VERCEL else (BASE_DIR / "db.sqlite3")
     DATABASES = {
@@ -106,6 +112,18 @@ else:
             "NAME": _sqlite_path,
         }
     }
+    DB_IS_EPHEMERAL = IS_VERCEL
+    DB_BACKEND_LABEL = (
+        "SQLite (/tmp Ephemeral - Connect DATABASE_URL)"
+        if IS_VERCEL
+        else "SQLite (Local Persistent)"
+    )
+
+if DB_IS_EPHEMERAL:
+    # Keep login sessions stable across serverless invocations when no persistent DB is attached.
+    SESSION_ENGINE = "django.contrib.sessions.backends.signed_cookies"
+else:
+    SESSION_ENGINE = "django.contrib.sessions.backends.db"
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},

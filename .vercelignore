@@ -1,0 +1,13 @@
+.venv/
+venv/
+.env
+db.sqlite3
+__pycache__/
+*.pyc
+*.pyo
+logs/
+media/
+reports/
+staticfiles/
+.git/
+student dataset/

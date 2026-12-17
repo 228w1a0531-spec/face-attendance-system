@@ -19,6 +19,13 @@
   </div>
 </div>
 
+{% if db_is_ephemeral %}
+<div class="alert alert-danger d-flex align-items-center gap-2">
+  <i class="bi bi-database-exclamation"></i>
+  <div><strong>Ephemeral Database Active (<code>/tmp/db.sqlite3</code>):</strong> Registrations and attendance reset when serverless instances recycle. Set <code>DATABASE_URL</code> to a PostgreSQL database (Neon / Supabase / Render Postgres) for permanent persistence.</div>
+</div>
+{% endif %}
+
 {% if not models_status.both_ready %}
 <div class="alert alert-warning d-flex align-items-center gap-2">
   <i class="bi bi-exclamation-triangle-fill"></i>

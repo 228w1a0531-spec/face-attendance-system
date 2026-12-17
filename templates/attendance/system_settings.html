@@ -41,6 +41,19 @@
     </div>
 
     <div class="card p-4 mb-4">
+      <h5 class="mb-3">Database &amp; Cloud Persistence</h5>
+      <p class="small mb-1">
+        <strong>Database:</strong>
+        {% if db_is_ephemeral %}
+          <span class="badge text-bg-danger">{{ db_backend_label }}</span>
+        {% else %}
+          <span class="badge text-bg-success">{{ db_backend_label }}</span>
+        {% endif %}
+      </p>
+      <p class="small mb-0 text-muted"><strong>Session Engine:</strong> <code>{{ session_engine }}</code></p>
+    </div>
+
+    <div class="card p-4 mb-4">
       <h5 class="mb-3">ONNX Model Status</h5>
       <p class="small mb-1"><strong>YuNet:</strong> {% if models_status.detector_ok %}<span class="text-success">Verified</span>{% else %}<span class="text-danger">{{ models_status.detector_msg }}</span>{% endif %}</p>
       <p class="small text-muted mb-2"><code>{{ models_status.detector_path }}</code></p>

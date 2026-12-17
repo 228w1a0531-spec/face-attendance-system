@@ -43,7 +43,11 @@ from .services.embedding_service import (
     rebuild_student_embedding,
 )
 from .services.email_service import retry_email_log
-from .services.face_detection import FaceValidationError, verify_detector_model
+from .services.face_detection import (
+    FaceValidationError,
+    make_thumbnail_data_url,
+    verify_detector_model,
+)
 from .services.face_engine import get_face_engine
 from .services.face_recognition import verify_recognizer_model
 from .services.recognition_service import get_live_recognition_service
@@ -140,7 +144,9 @@ def _models_status() -> dict:
     }
 
 
-def _extract_valid_samples_from_uploads(uploaded_files) -> tuple[list[tuple[str, bytes, list[float], dict]], list[str]]:
+def _extract_valid_samples_from_uploads(
+    uploaded_files,
+) -> tuple[list[tuple[str, bytes, list[float], dict, str]], list[str]]:
     """Decode and validate each uploaded image individually, returning valid entries and rejection reasons."""
     engine = get_face_engine()
     valid_entries = []
@@ -155,12 +161,41 @@ def _extract_valid_samples_from_uploads(uploaded_files) -> tuple[list[tuple[str,
             continue
         try:
             vec, quality = engine.analyze_image(image)
-            valid_entries.append((uploaded.name, raw, vec.tolist(), quality))
+            thumb = make_thumbnail_data_url(image)
+            valid_entries.append((uploaded.name, raw, vec.tolist(), quality, thumb))
         except FaceValidationError as exc:
             rejected_notes.append(f"{uploaded.name}: {exc}")
         except Exception as exc:
             rejected_notes.append(f"{uploaded.name}: {exc}")
     return valid_entries, rejected_notes
+
+
+def _create_face_sample(
+    student: Student,
+    filename: str,
+    raw: bytes,
+    vec_list: list[float],
+    quality: dict,
+    thumb: str,
+) -> FaceSample:
+    sample = FaceSample(
+        student=student,
+        thumbnail_data=thumb,
+        source_filename=filename,
+        file_hash=hashlib.sha256(raw).hexdigest(),
+        embedding=vec_list,
+        detection_confidence=quality.get("detection_confidence", 0.0),
+        blur_score=quality["blur_score"],
+        brightness=quality["brightness"],
+        face_width=quality["face_width"],
+        face_height=quality["face_height"],
+    )
+    try:
+        sample.image.save(f"{student.student_id}_{filename}", ContentFile(raw), save=False)
+    except OSError:
+        pass
+    sample.save()
+    return sample
 
 
 @login_required
@@ -200,6 +235,8 @@ def dashboard(request):
         "recent": Attendance.objects.select_related("student")[:8],
         "latest_run": DatasetProcessingRun.objects.first(),
         "models_status": _models_status(),
+        "db_is_ephemeral": getattr(settings, "DB_IS_EPHEMERAL", False),
+        "db_backend_label": getattr(settings, "DB_BACKEND_LABEL", "SQLite"),
         "chart_labels_json": json.dumps(chart_labels),
         "chart_present_json": json.dumps(chart_present),
         "chart_absent_json": json.dumps(chart_absent),
@@ -265,19 +302,8 @@ def register_student(request):
                     student.embedding = embedding
                     student.valid_sample_count = len(valid_entries)
                     student.save()
-                    for filename, raw, vec_list, quality in valid_entries:
-                        FaceSample.objects.create(
-                            student=student,
-                            image=ContentFile(raw, name=f"{student.student_id}_{filename}"),
-                            source_filename=filename,
-                            file_hash=hashlib.sha256(raw).hexdigest(),
-                            embedding=vec_list,
-                            detection_confidence=quality.get("detection_confidence", 0.0),
-                            blur_score=quality["blur_score"],
-                            brightness=quality["brightness"],
-                            face_width=quality["face_width"],
-                            face_height=quality["face_height"],
-                        )
+                    for filename, raw, vec_list, quality, thumb in valid_entries:
+                        _create_face_sample(student, filename, raw, vec_list, quality, thumb)
                 get_live_recognition_service().invalidate_cache()
                 msg = (
                     f"{student.full_name} ({student.student_id}) enrolled with "
@@ -329,19 +355,8 @@ def student_samples(request, pk: int):
                 if not valid_entries:
                     raise ValueError(f"No uploaded images passed validation: {'; '.join(rejected_notes[:3])}")
                 with transaction.atomic():
-                    for filename, raw, vec_list, quality in valid_entries:
-                        FaceSample.objects.create(
-                            student=student,
-                            image=ContentFile(raw, name=f"{student.student_id}_{filename}"),
-                            source_filename=filename,
-                            file_hash=hashlib.sha256(raw).hexdigest(),
-                            embedding=vec_list,
-                            detection_confidence=quality.get("detection_confidence", 0.0),
-                            blur_score=quality["blur_score"],
-                            brightness=quality["brightness"],
-                            face_width=quality["face_width"],
-                            face_height=quality["face_height"],
-                        )
+                    for filename, raw, vec_list, quality, thumb in valid_entries:
+                        _create_face_sample(student, filename, raw, vec_list, quality, thumb)
                     rebuild_student_embedding(student)
                 get_live_recognition_service().invalidate_cache()
                 msg = f"Added {len(valid_entries)} valid face sample(s) for {student.full_name}."
@@ -908,6 +923,9 @@ def system_settings_view(request):
             "form": form,
             "cfg": cfg,
             "models_status": _models_status(),
+            "db_is_ephemeral": getattr(settings, "DB_IS_EPHEMERAL", False),
+            "db_backend_label": getattr(settings, "DB_BACKEND_LABEL", "SQLite"),
+            "session_engine": getattr(settings, "SESSION_ENGINE", ""),
             "smtp_info": {
                 "backend": settings.EMAIL_BACKEND,
                 "host": settings.EMAIL_HOST,

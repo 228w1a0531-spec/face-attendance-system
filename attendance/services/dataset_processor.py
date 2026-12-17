@@ -23,6 +23,7 @@ from attendance.services.face_detection import (
     FaceValidationError,
     QualityThresholds,
     get_face_detector,
+    make_thumbnail_data_url,
     verify_detector_model,
 )
 from attendance.services.face_recognition import (
@@ -329,6 +330,7 @@ class DatasetProcessor:
                         with transaction.atomic():
                             sample = FaceSample(
                                 student=student,
+                                thumbnail_data=make_thumbnail_data_url(image),
                                 source_path=resolved_file,
                                 source_filename=image_path.name,
                                 file_hash=file_hash,
@@ -339,12 +341,15 @@ class DatasetProcessor:
                                 face_width=quality["face_width"],
                                 face_height=quality["face_height"],
                             )
-                            raw_bytes = image_path.read_bytes()
-                            sample.image.save(
-                                f"{student.student_id}_{image_path.name}",
-                                ContentFile(raw_bytes),
-                                save=False,
-                            )
+                            try:
+                                raw_bytes = image_path.read_bytes()
+                                sample.image.save(
+                                    f"{student.student_id}_{image_path.name}",
+                                    ContentFile(raw_bytes),
+                                    save=False,
+                                )
+                            except OSError:
+                                pass
                             sample.save()
 
                             DatasetImageResult.objects.create(

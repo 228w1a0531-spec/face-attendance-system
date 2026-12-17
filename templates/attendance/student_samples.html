@@ -37,8 +37,10 @@
   {% for sample in samples %}
   <div class="col-6 col-md-4 col-lg-3">
     <div class="card p-2 h-100">
-      {% if sample.image %}
-      <img src="{{ sample.image.url }}" alt="Face sample" class="sample-thumb mb-2">
+      {% if sample.thumbnail_data %}
+      <img src="{{ sample.thumbnail_data }}" alt="Face sample" class="sample-thumb mb-2">
+      {% elif sample.image %}
+      <img src="{{ sample.image.url }}" alt="Face sample" class="sample-thumb mb-2" onerror="this.style.display='none'">
       {% endif %}
       <div class="small px-1 flex-grow-1">
         <div class="fw-semibold text-truncate">{{ sample.source_filename|default:"sample" }}</div>

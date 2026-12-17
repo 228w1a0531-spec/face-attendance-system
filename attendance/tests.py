@@ -457,3 +457,46 @@ class NewPersonBrowserApiAndPwaTests(TestCase):
                     new_student.refresh_from_db()
                     self.assertEqual(new_student.email, "karthik.real@gmail.com")
 
+                    # Verify persistent thumbnail_data renders in student_samples even without media file
+                    sample = new_student.face_samples.first()
+                    self.assertTrue(sample.thumbnail_data.startswith("data:image/jpeg;base64,"))
+                    samples_page = self.client.get(reverse("student_samples", args=[new_student.pk]))
+                    self.assertEqual(samples_page.status_code, 200)
+                    self.assertContains(samples_page, "data:image/jpeg;base64,")
+
+    def test_sync_embeddings_export_and_import(self):
+        from django.core.management import call_command
+
+        st = Student.objects.create(
+            student_id="2050",
+            full_name="Sync Student",
+            email="sync2050@gmail.com",
+            embedding=([1.0] + [0.0] * 127),
+            valid_sample_count=1,
+        )
+        FaceSample.objects.create(
+            student=st,
+            source_filename="s1.jpg",
+            file_hash="abc123",
+            embedding=([1.0] + [0.0] * 127),
+            thumbnail_data="data:image/jpeg;base64,/9j/4AAQ",
+            blur_score=80.0,
+            brightness=120.0,
+            face_width=100,
+            face_height=100,
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            bundle = Path(tmp) / "bundle.json"
+            call_command("sync_embeddings", export=True, file=str(bundle))
+            self.assertTrue(bundle.exists())
+
+            Student.objects.filter(student_id="2050").delete()
+            self.assertFalse(Student.objects.filter(student_id="2050").exists())
+
+            call_command("sync_embeddings", "--import", "--file", str(bundle))
+            restored = Student.objects.get(student_id="2050")
+            self.assertIsNotNone(restored.embedding)
+            self.assertEqual(restored.valid_sample_count, 1)
+            self.assertEqual(restored.face_samples.first().thumbnail_data, "data:image/jpeg;base64,/9j/4AAQ")
+
+

@@ -31,6 +31,7 @@ class Student(models.Model):
 class FaceSample(models.Model):
     student = models.ForeignKey(Student, on_delete=models.CASCADE, related_name="face_samples")
     image = models.ImageField(upload_to="face_samples/%Y/%m/", blank=True)
+    thumbnail_data = models.TextField(blank=True, default="")
     source_path = models.CharField(max_length=500, blank=True, default="")
     source_filename = models.CharField(max_length=255, blank=True, default="")
     file_hash = models.CharField(max_length=64, blank=True, default="", db_index=True)

@@ -67,11 +67,45 @@ class FaceValidationError(ValueError):
 
 def verify_detector_model(model_path: Path | None = None) -> Path:
     path = Path(model_path or settings.FACE_DETECTOR_MODEL)
-    if not path.exists() or path.stat().st_size == 0:
-        raise FileNotFoundError(
-            f"YuNet model file not found at {path}. Run 'python manage.py download_face_models'."
+    if path.exists() and path.stat().st_size > 0:
+        return path
+    if getattr(settings, "IS_VERCEL", False):
+        import urllib.request
+
+        fallback = Path("/tmp/face_attendance/models/face_detection_yunet_2023mar.onnx")
+        if fallback.exists() and fallback.stat().st_size > 0:
+            return fallback
+        fallback.parent.mkdir(parents=True, exist_ok=True)
+        url = (
+            "https://github.com/opencv/opencv_zoo/raw/main/models/"
+            "face_detection_yunet/face_detection_yunet_2023mar.onnx"
         )
-    return path
+        logger.info("Downloading YuNet model to %s for serverless runtime...", fallback)
+        urllib.request.urlretrieve(url, fallback)
+        if fallback.exists() and fallback.stat().st_size > 0:
+            return fallback
+    raise FileNotFoundError(
+        f"YuNet model file not found at {path}. Run 'python manage.py download_face_models'."
+    )
+
+
+def make_thumbnail_data_url(image: np.ndarray, max_side: int = 160) -> str:
+    """Encode a compact JPEG data URL for persistent DB thumbnail display in cloud deployments."""
+    import base64
+
+    if image is None or image.size == 0:
+        return ""
+    h, w = image.shape[:2]
+    scale = min(1.0, max_side / float(max(h, w)))
+    resized = (
+        cv2.resize(image, (max(1, int(w * scale)), max(1, int(h * scale))), interpolation=cv2.INTER_AREA)
+        if scale < 1.0
+        else image
+    )
+    ok, buf = cv2.imencode(".jpg", resized, [int(cv2.IMWRITE_JPEG_QUALITY), 75])
+    if not ok:
+        return ""
+    return "data:image/jpeg;base64," + base64.b64encode(buf.tobytes()).decode("ascii")
 
 
 class FaceDetectionService:
