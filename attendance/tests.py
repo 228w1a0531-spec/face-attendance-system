@@ -499,4 +499,38 @@ class NewPersonBrowserApiAndPwaTests(TestCase):
             self.assertEqual(restored.valid_sample_count, 1)
             self.assertEqual(restored.face_samples.first().thumbnail_data, "data:image/jpeg;base64,/9j/4AAQ")
 
+    def test_ensure_superuser_creates_and_updates_password(self):
+        import os
+        from django.core.management import call_command
+
+        User = get_user_model()
+        with patch.dict(
+            os.environ,
+            {
+                "DJANGO_SUPERUSER_USERNAME": "renderadmin",
+                "DJANGO_SUPERUSER_EMAIL": "render@example.com",
+                "DJANGO_SUPERUSER_PASSWORD": "InitialPassword123!",
+            },
+            clear=False,
+        ):
+            call_command("ensure_superuser", verbosity=0)
+            user = User.objects.get(username="renderadmin")
+            self.assertTrue(user.check_password("InitialPassword123!"))
+            self.assertTrue(user.is_superuser)
+
+        with patch.dict(
+            os.environ,
+            {
+                "DJANGO_SUPERUSER_USERNAME": "renderadmin",
+                "DJANGO_SUPERUSER_EMAIL": "render2@example.com",
+                "DJANGO_SUPERUSER_PASSWORD": "UpdatedPassword456!",
+            },
+            clear=False,
+        ):
+            call_command("ensure_superuser", verbosity=0)
+            user.refresh_from_db()
+            self.assertTrue(user.check_password("UpdatedPassword456!"))
+            self.assertEqual(user.email, "render2@example.com")
+
+
 
