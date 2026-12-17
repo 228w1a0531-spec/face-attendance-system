@@ -1,0 +1,93 @@
+SECTION,KEY,VALUE,EXTRA_1,EXTRA_2,EXTRA_3,EXTRA_4
+SUMMARY,Run ID,2,,,,
+SUMMARY,Dataset Path,C:\Users\nomul\Downloads\face_attendance_system_dataset_module\face_attendance_system\student dataset,,,,
+SUMMARY,Status,COMPLETED,,,,
+SUMMARY,Total Student Folders,14,,,,
+SUMMARY,Total Images Discovered,64,,,,
+SUMMARY,Total Valid Images,61,,,,
+SUMMARY,Total Rejected Images,3,,,,
+SUMMARY,Total Faces Detected,66,,,,
+SUMMARY,Total Student Embeddings Generated,14,,,,
+SUMMARY,Duration Seconds,4.72,,,,
+
+STUDENT_SUMMARY,Folder,Student ID,Student Name,Discovered,Valid,Rejected
+STUDENT_SUMMARY,student 1,2005,Arjun Kumar,4,4,0
+STUDENT_SUMMARY,student 2,2006,Priya Sharma,4,4,0
+STUDENT_SUMMARY,student 3,2007,Rahul Varma,4,4,0
+STUDENT_SUMMARY,student 4,2008,Sneha Reddy,6,6,0
+STUDENT_SUMMARY,student 5,2009,Kiran Kumar,5,4,1
+STUDENT_SUMMARY,student 6,2001,m.gopi,4,4,0
+STUDENT_SUMMARY,student 7,2000,s.gopi,3,2,1
+STUDENT_SUMMARY,student 8,2002,ravi,4,3,1
+STUDENT_SUMMARY,student 9,2010,Naveen Rao,5,5,0
+STUDENT_SUMMARY,student 10,2011,Divya Sri,5,5,0
+STUDENT_SUMMARY,student 11,2012,Sai Teja,5,5,0
+STUDENT_SUMMARY,student 12,2013,Pavan Kumar,5,5,0
+STUDENT_SUMMARY,student 13,2014,Harika,5,5,0
+STUDENT_SUMMARY,student 14,2004,anji,5,5,0
+
+IMAGE_DETAIL,Folder,Filename,Student ID,Status,Rejection Reason,Faces Detected / Blur / Brightness
+IMAGE_DETAIL,student 1,s1.jpeg,2005,VALID,,"faces=1, blur=204.4, brightness=123.3"
+IMAGE_DETAIL,student 1,s2.jpeg,2005,VALID,,"faces=1, blur=204.4, brightness=123.3"
+IMAGE_DETAIL,student 1,s3.jpeg,2005,VALID,,"faces=1, blur=83.9, brightness=118.2"
+IMAGE_DETAIL,student 1,s4.jpeg,2005,VALID,,"faces=1, blur=101.8, brightness=117.9"
+IMAGE_DETAIL,student 10,s1.jpeg,2011,VALID,,"faces=1, blur=102.6, brightness=115.7"
+IMAGE_DETAIL,student 10,s2.jpeg,2011,VALID,,"faces=1, blur=210.9, brightness=119.4"
+IMAGE_DETAIL,student 10,s3.jpeg,2011,VALID,,"faces=1, blur=74.5, brightness=108.6"
+IMAGE_DETAIL,student 10,s4.jpeg,2011,VALID,,"faces=1, blur=101.6, brightness=113.7"
+IMAGE_DETAIL,student 10,s5.jpeg,2011,VALID,,"faces=1, blur=96.8, brightness=113.3"
+IMAGE_DETAIL,student 11,s1.jpeg,2012,VALID,,"faces=1, blur=389.2, brightness=116.3"
+IMAGE_DETAIL,student 11,s2.jpeg,2012,VALID,,"faces=1, blur=273.8, brightness=111.8"
+IMAGE_DETAIL,student 11,s3.jpeg,2012,VALID,,"faces=1, blur=141.7, brightness=115.2"
+IMAGE_DETAIL,student 11,s4.jpeg,2012,VALID,,"faces=1, blur=130.1, brightness=114.8"
+IMAGE_DETAIL,student 11,s5.jpeg,2012,VALID,,"faces=1, blur=155.5, brightness=117.6"
+IMAGE_DETAIL,student 12,s1.jpeg,2013,VALID,,"faces=1, blur=114.3, brightness=114.8"
+IMAGE_DETAIL,student 12,s2.jpeg,2013,VALID,,"faces=1, blur=87.2, brightness=110.4"
+IMAGE_DETAIL,student 12,s3.jpeg,2013,VALID,,"faces=1, blur=203.1, brightness=118.9"
+IMAGE_DETAIL,student 12,s4.jpeg,2013,VALID,,"faces=1, blur=137.0, brightness=118.2"
+IMAGE_DETAIL,student 12,s5.jpeg,2013,VALID,,"faces=1, blur=145.9, brightness=118.6"
+IMAGE_DETAIL,student 13,s1.jpeg,2014,VALID,,"faces=1, blur=139.5, brightness=112.4"
+IMAGE_DETAIL,student 13,s2.jpeg,2014,VALID,,"faces=1, blur=112.4, brightness=110.6"
+IMAGE_DETAIL,student 13,s3.jpeg,2014,VALID,,"faces=1, blur=56.5, brightness=116.6"
+IMAGE_DETAIL,student 13,s4.jpeg,2014,VALID,,"faces=1, blur=79.5, brightness=119.0"
+IMAGE_DETAIL,student 13,s5.jpeg,2014,VALID,,"faces=1, blur=110.3, brightness=113.4"
+IMAGE_DETAIL,student 14,s1.jpeg,2004,VALID,,"faces=1, blur=259.9, brightness=127.9"
+IMAGE_DETAIL,student 14,s2.jpeg,2004,VALID,,"faces=1, blur=203.5, brightness=124.9"
+IMAGE_DETAIL,student 14,s3.jpeg,2004,VALID,,"faces=1, blur=188.4, brightness=118.8"
+IMAGE_DETAIL,student 14,s4.jpeg,2004,VALID,,"faces=1, blur=134.5, brightness=118.3"
+IMAGE_DETAIL,student 14,s5.jpeg,2004,VALID,,"faces=1, blur=257.2, brightness=123.0"
+IMAGE_DETAIL,student 2,s1.jpeg,2006,VALID,,"faces=1, blur=143.7, brightness=119.3"
+IMAGE_DETAIL,student 2,s2.jpeg,2006,VALID,,"faces=1, blur=83.6, brightness=127.8"
+IMAGE_DETAIL,student 2,s3.jpeg,2006,VALID,,"faces=1, blur=85.9, brightness=129.0"
+IMAGE_DETAIL,student 2,s4.jpeg,2006,VALID,,"faces=1, blur=168.4, brightness=127.0"
+IMAGE_DETAIL,student 3,s1.jpeg,2007,VALID,,"faces=1, blur=60.1, brightness=118.2"
+IMAGE_DETAIL,student 3,s2.jpeg,2007,VALID,,"faces=1, blur=66.5, brightness=122.7"
+IMAGE_DETAIL,student 3,s3.jpeg,2007,VALID,,"faces=1, blur=158.3, brightness=122.6"
+IMAGE_DETAIL,student 3,s4.jpeg,2007,VALID,,"faces=1, blur=165.0, brightness=129.5"
+IMAGE_DETAIL,student 4,s1.jpeg,2008,VALID,,"faces=1, blur=104.2, brightness=134.0"
+IMAGE_DETAIL,student 4,s2.jpeg,2008,VALID,,"faces=1, blur=101.8, brightness=130.1"
+IMAGE_DETAIL,student 4,s3.jpeg,2008,VALID,,"faces=1, blur=84.4, brightness=134.0"
+IMAGE_DETAIL,student 4,s4.jpeg,2008,VALID,,"faces=1, blur=89.5, brightness=133.6"
+IMAGE_DETAIL,student 4,s5.jpeg,2008,VALID,,"faces=1, blur=151.3, brightness=113.8"
+IMAGE_DETAIL,student 4,s6.jpeg,2008,VALID,,"faces=1, blur=191.7, brightness=117.3"
+IMAGE_DETAIL,student 5,s1.jpeg,2009,VALID,,"faces=1, blur=60.9, brightness=115.8"
+IMAGE_DETAIL,student 5,s2.jpeg,2009,VALID,,"faces=1, blur=95.9, brightness=116.1"
+IMAGE_DETAIL,student 5,s3.jpeg,2009,VALID,,"faces=1, blur=80.9, brightness=114.3"
+IMAGE_DETAIL,student 5,s4.jpeg,2009,VALID,,"faces=1, blur=53.2, brightness=117.3"
+IMAGE_DETAIL,student 5,s5.jpeg,2009,REJECTED,Multiple faces detected (2 faces); expected exactly 1.,faces=2
+IMAGE_DETAIL,student 6,s1.jpeg,2001,VALID,,"faces=1, blur=963.8, brightness=139.3"
+IMAGE_DETAIL,student 6,s2.jpeg,2001,VALID,,"faces=1, blur=216.7, brightness=134.7"
+IMAGE_DETAIL,student 6,s3.jpeg,2001,VALID,,"faces=1, blur=209.4, brightness=90.9"
+IMAGE_DETAIL,student 6,s4.jpeg,2001,VALID,,"faces=1, blur=1308.7, brightness=111.3"
+IMAGE_DETAIL,student 7,s1.jpeg,2000,REJECTED,No detectable face found.,faces=0
+IMAGE_DETAIL,student 7,s2.jpeg,2000,VALID,,"faces=1, blur=477.2, brightness=120.3"
+IMAGE_DETAIL,student 7,s3.jpeg,2000,VALID,,"faces=1, blur=327.9, brightness=115.6"
+IMAGE_DETAIL,student 8,s1.jpeg,2002,VALID,,"faces=1, blur=598.5, brightness=121.9"
+IMAGE_DETAIL,student 8,s2.jpeg,2002,REJECTED,Multiple faces detected (3 faces); expected exactly 1.,faces=3
+IMAGE_DETAIL,student 8,s3.jpeg,2002,VALID,,"faces=1, blur=423.9, brightness=113.7"
+IMAGE_DETAIL,student 8,s4.jpeg,2002,VALID,,"faces=1, blur=283.3, brightness=114.3"
+IMAGE_DETAIL,student 9,s1.jpeg,2010,VALID,,"faces=1, blur=95.5, brightness=113.1"
+IMAGE_DETAIL,student 9,s2.jpeg,2010,VALID,,"faces=1, blur=63.9, brightness=108.4"
+IMAGE_DETAIL,student 9,s3.jpeg,2010,VALID,,"faces=1, blur=81.7, brightness=113.4"
+IMAGE_DETAIL,student 9,s4.jpeg,2010,VALID,,"faces=1, blur=124.5, brightness=116.6"
+IMAGE_DETAIL,student 9,s5.jpeg,2010,VALID,,"faces=1, blur=122.8, brightness=118.3"

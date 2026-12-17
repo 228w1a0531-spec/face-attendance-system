@@ -1,0 +1,240 @@
+{% extends "base.html" %}
+{% block title %}Dashboard Overview - FaceAttend AI{% endblock %}
+{% block extra_head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+{% endblock %}
+{% block content %}
+<div class="hero-banner mb-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+  <div>
+    <h3 class="fw-bold mb-1">Welcome to FaceAttend AI</h3>
+    <p class="mb-0 text-white-50">Real-time YuNet + SFace recognition, automatic daily attendance, and email alerts.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-light fw-semibold" href="{% url 'register_student' %}">
+      <i class="bi bi-person-plus me-1"></i>Add New Person
+    </a>
+    <a class="btn btn-success fw-semibold" href="{% url 'camera' %}">
+      <i class="bi bi-camera-video me-1"></i>Launch Live Recognition
+    </a>
+  </div>
+</div>
+
+{% if not models_status.both_ready %}
+<div class="alert alert-warning d-flex align-items-center gap-2">
+  <i class="bi bi-exclamation-triangle-fill"></i>
+  <div><strong>ONNX Models Missing:</strong> Run <code>python manage.py download_face_models</code> before running enrollment or recognition.</div>
+</div>
+{% endif %}
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="card kpi-card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="stat-label">Total Students</div>
+          <div class="stat-value mt-1">{{ student_count }}</div>
+        </div>
+        <div class="kpi-icon bg-primary bg-opacity-10 text-primary"><i class="bi bi-people-fill"></i></div>
+      </div>
+      <div class="small text-muted mt-2">{{ enrolled_students_count }} enrolled</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="card kpi-card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="stat-label">Face Samples</div>
+          <div class="stat-value mt-1">{{ registered_faces_count }}</div>
+        </div>
+        <div class="kpi-icon bg-info bg-opacity-10 text-info"><i class="bi bi-person-badge-fill"></i></div>
+      </div>
+      <div class="small text-muted mt-2">Validated embeddings</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="card kpi-card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="stat-label">Present Today</div>
+          <div class="stat-value text-success mt-1">{{ today_count }}</div>
+        </div>
+        <div class="kpi-icon bg-success bg-opacity-10 text-success"><i class="bi bi-check-circle-fill"></i></div>
+      </div>
+      <div class="small text-muted mt-2">Marked uniquely today</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="card kpi-card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="stat-label">Absent Today</div>
+          <div class="stat-value text-danger mt-1">{{ absent_count }}</div>
+        </div>
+        <div class="kpi-icon bg-danger bg-opacity-10 text-danger"><i class="bi bi-x-circle-fill"></i></div>
+      </div>
+      <div class="small text-muted mt-2">Remaining active</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="card kpi-card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="stat-label">Unknown Faces</div>
+          <div class="stat-value text-warning mt-1">{{ unknown_today_count }}</div>
+        </div>
+        <div class="kpi-icon bg-warning bg-opacity-10 text-warning"><i class="bi bi-question-diamond-fill"></i></div>
+      </div>
+      <div class="small text-muted mt-2">{{ unknown_total_count }} total logged</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="card kpi-card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="stat-label">Failed Emails</div>
+          <div class="stat-value text-secondary mt-1">{{ failed_emails_count }}</div>
+        </div>
+        <div class="kpi-icon bg-secondary bg-opacity-10 text-secondary"><i class="bi bi-envelope-exclamation-fill"></i></div>
+      </div>
+      <div class="small text-muted mt-2"><a href="{% url 'email_logs' %}" class="text-decoration-none">View logs</a></div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-lg-8">
+    <div class="card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h6 class="fw-bold mb-0">7-Day Attendance Trend</h6>
+        <a href="{% url 'attendance_reports' %}" class="small text-decoration-none">Full Reports &rarr;</a>
+      </div>
+      <canvas id="trendChart" height="110"></canvas>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card p-3 h-100">
+      <h6 class="fw-bold mb-2">Today's Breakdown</h6>
+      <div style="max-height:220px;" class="d-flex justify-content-center">
+        <canvas id="todayChart"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-lg-6">
+    <div class="card p-3 h-100">
+      <h6 class="fw-bold mb-3"><i class="bi bi-check2-circle text-success me-1"></i>Present Today</h6>
+      <div class="d-flex flex-wrap gap-2">
+        {% for st in present_students %}
+          <span class="badge rounded-pill text-bg-success px-3 py-2">{{ st.full_name }} ({{ st.student_id }})</span>
+        {% empty %}
+          <span class="text-muted small">No students marked present yet today.</span>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card p-3 h-100">
+      <h6 class="fw-bold mb-3"><i class="bi bi-clock-history text-danger me-1"></i>Absent Today</h6>
+      <div class="d-flex flex-wrap gap-2">
+        {% for st in absent_students %}
+          <span class="badge rounded-pill text-bg-light border text-dark px-3 py-2">{{ st.full_name }} ({{ st.student_id }})</span>
+        {% empty %}
+          <span class="text-muted small">All active students are present today.</span>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card p-3">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h6 class="fw-bold mb-0">Recent Attendance Activity</h6>
+    <a class="btn btn-sm btn-outline-primary" href="{% url 'attendance_list' %}">View All Records</a>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Student</th>
+          <th>ID</th>
+          <th>Date</th>
+          <th>Time</th>
+          <th>Confidence</th>
+          <th>Status</th>
+          <th>Email</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in recent %}
+        <tr>
+          <td class="fw-semibold">{{ row.student.full_name }}</td>
+          <td><code>{{ row.student.student_id }}</code></td>
+          <td>{{ row.date }}</td>
+          <td>{{ row.marked_at|date:"H:i:s" }}</td>
+          <td>{% if row.confidence %}{{ row.confidence|floatformat:3 }}{% else %}-{% endif %}</td>
+          <td><span class="badge text-bg-success">{{ row.status }}</span></td>
+          <td>
+            {% if row.email_sent %}
+              <span class="badge text-bg-primary">Sent</span>
+            {% else %}
+              <span class="badge text-bg-secondary">Pending / Failed</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-center text-muted py-4">No attendance records yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+(() => {
+  const labels = {{ chart_labels_json|safe }};
+  const presentData = {{ chart_present_json|safe }};
+  const absentData = {{ chart_absent_json|safe }};
+
+  const trendCtx = document.getElementById("trendChart");
+  if (trendCtx && window.Chart) {
+    new Chart(trendCtx, {
+      type: "bar",
+      data: {
+        labels,
+        datasets: [
+          { label: "Present", data: presentData, backgroundColor: "#16a34a", borderRadius: 6 },
+          { label: "Absent", data: absentData, backgroundColor: "#e2e8f0", borderRadius: 6 }
+        ]
+      },
+      options: {
+        responsive: true,
+        plugins: { legend: { position: "bottom" } },
+        scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true, ticks: { precision: 0 } } }
+      }
+    });
+  }
+
+  const todayCtx = document.getElementById("todayChart");
+  if (todayCtx && window.Chart) {
+    new Chart(todayCtx, {
+      type: "doughnut",
+      data: {
+        labels: ["Present", "Absent"],
+        datasets: [{
+          data: [{{ today_count }}, {{ absent_count }}],
+          backgroundColor: ["#16a34a", "#ef4444"],
+          borderWidth: 0
+        }]
+      },
+      options: {
+        cutout: "68%",
+        plugins: { legend: { position: "bottom" } }
+      }
+    });
+  }
+})();
+</script>
+{% endblock %}

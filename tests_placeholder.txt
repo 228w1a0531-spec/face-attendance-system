@@ -1,0 +1,5 @@
+Add automated tests for:
+- one attendance row per student per day
+- unknown face never marks attendance
+- email is sent only for newly created attendance
+- registration rejects invalid image counts and invalid image types

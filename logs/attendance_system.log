@@ -1,0 +1,41 @@
+[2026-12-17 11:38:00,923] INFO attendance: Saved calibrated recognition threshold 0.300
+[2026-12-17 11:38:01,017] INFO attendance: Marked attendance for m.gopi (2001) on 2026-12-17 (confidence=0.82)
+[2026-12-17 11:38:01,232] INFO attendance: Attendance email sent to gopi@gmail.com
+[2026-12-17 11:38:01,269] INFO attendance: Marked attendance for s.gopi (2000) on 2026-12-17 (confidence=0.77)
+[2026-12-17 11:38:01,274] WARNING attendance: Failed sending attendance email to sgopi@gmail.com: SMTP unreachable
+[2026-12-17 11:38:01,281] INFO attendance: Attendance email sent to sgopi@gmail.com
+[2026-12-17 11:39:33,415] INFO attendance: Loaded OpenCV YuNet face detector from C:\Users\nomul\Downloads\face_attendance_system_dataset_module\face_attendance_system\models\face_detection_yunet_2023mar.onnx
+[2026-12-17 11:39:33,539] INFO attendance: Loaded OpenCV SFace face recognizer from C:\Users\nomul\Downloads\face_attendance_system_dataset_module\face_attendance_system\models\face_recognition_sface_2021dec.onnx
+[2026-12-17 11:39:42,787] INFO attendance: Loaded OpenCV YuNet face detector from C:\Users\nomul\Downloads\face_attendance_system_dataset_module\face_attendance_system\models\face_detection_yunet_2023mar.onnx
+[2026-12-17 11:39:42,912] INFO attendance: Loaded OpenCV SFace face recognizer from C:\Users\nomul\Downloads\face_attendance_system_dataset_module\face_attendance_system\models\face_recognition_sface_2021dec.onnx
+[2026-12-17 11:39:48,586] INFO attendance: Saved calibrated recognition threshold 0.425
+[2026-12-17 11:40:40,609] INFO attendance: Loaded OpenCV YuNet face detector from C:\Users\nomul\Downloads\face_attendance_system_dataset_module\face_attendance_system\models\face_detection_yunet_2023mar.onnx
+[2026-12-17 11:40:40,708] INFO attendance: Loaded OpenCV SFace face recognizer from C:\Users\nomul\Downloads\face_attendance_system_dataset_module\face_attendance_system\models\face_recognition_sface_2021dec.onnx
+[2026-12-17 11:40:40,772] INFO attendance: Force mode enabled: rebuilding student samples from dataset.
+[2026-12-17 11:40:46,794] INFO attendance: Saved calibrated recognition threshold 0.425
+[2026-12-17 11:40:51,365] INFO attendance: Saved calibrated recognition threshold 0.300
+[2026-12-17 11:40:51,401] INFO attendance: Marked attendance for m.gopi (2001) on 2026-12-17 (confidence=0.82)
+[2026-12-17 11:40:51,423] INFO attendance: Attendance email sent to gopi@gmail.com
+[2026-12-17 11:40:51,429] INFO attendance: Marked attendance for s.gopi (2000) on 2026-12-17 (confidence=0.77)
+[2026-12-17 11:40:51,431] WARNING attendance: Failed sending attendance email to sgopi@gmail.com: SMTP unreachable
+[2026-12-17 11:40:51,432] INFO attendance: Attendance email sent to sgopi@gmail.com
+[2026-12-17 11:45:42,575] INFO attendance: Loaded OpenCV YuNet face detector from C:\Users\nomul\Downloads\face_attendance_system_dataset_module\face_attendance_system\models\face_detection_yunet_2023mar.onnx
+[2026-12-17 11:45:42,766] INFO attendance: Loaded OpenCV SFace face recognizer from C:\Users\nomul\Downloads\face_attendance_system_dataset_module\face_attendance_system\models\face_recognition_sface_2021dec.onnx
+[2026-12-17 11:45:43,016] INFO attendance: Marked attendance for anji (2004) on 2026-12-17 (confidence=0.7479082345962524)
+[2026-12-17 11:45:45,241] WARNING attendance: Failed sending attendance email to anji@gmail.com: Connection unexpectedly closed
+[2026-12-17 11:46:19,983] INFO attendance: Marked attendance for ravi (2002) on 2026-12-17 (confidence=0.4306333065032959)
+[2026-12-17 11:46:22,230] WARNING attendance: Failed sending attendance email to ravi@gmail.com: Connection unexpectedly closed
+[2026-12-17 11:47:51,751] INFO attendance: Marked attendance for m.gopi (2001) on 2026-12-17 (confidence=0.5477279424667358)
+[2026-12-17 11:47:53,575] WARNING attendance: Failed sending attendance email to gopi@gmail.com: Connection unexpectedly closed
+[2026-12-17 11:52:15,499] INFO attendance: Marked attendance for Arjun Kumar (2005) on 2026-12-17 (confidence=0.6872992515563965)
+[2026-12-17 11:52:17,566] WARNING attendance: Failed sending attendance email to arjun2005@example.com: Connection unexpectedly closed
+[2026-12-17 11:57:39,495] INFO attendance: Marked attendance for Priya Sharma (2006) on 2026-12-17 (confidence=0.6519412994384766)
+[2026-12-17 11:57:41,331] WARNING attendance: Failed sending attendance email to priya2006@example.com: Connection unexpectedly closed
+[2026-12-17 12:40:51,030] INFO attendance: Saved calibrated recognition threshold 0.300
+[2026-12-17 12:40:56,155] INFO attendance: Marked attendance for Karthik New (2099) on 2026-12-17 (confidence=1.0)
+[2026-12-17 12:40:56,206] INFO attendance: Attendance email sent to karthik2099@gmail.com
+[2026-12-17 12:40:56,238] INFO attendance: Marked attendance for m.gopi (2001) on 2026-12-17 (confidence=0.82)
+[2026-12-17 12:40:56,242] INFO attendance: Attendance email sent to gopi@gmail.com
+[2026-12-17 12:40:56,255] INFO attendance: Marked attendance for s.gopi (2000) on 2026-12-17 (confidence=0.77)
+[2026-12-17 12:40:56,260] WARNING attendance: Failed sending attendance email to sgopi@gmail.com: SMTP unreachable
+[2026-12-17 12:40:56,267] INFO attendance: Attendance email sent to sgopi@gmail.com

@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}Face Samples - {{ student.full_name }}{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+  <div>
+    <h3 class="fw-bold mb-1">Face Samples: {{ student.full_name }} ({{ student.student_id }})</h3>
+    <p class="text-muted mb-0">
+      Active samples: <strong>{{ student.valid_sample_count }}</strong> &bull;
+      Embedding status: {% if student.has_embedding %}<span class="badge text-bg-success">Ready</span>{% else %}<span class="badge text-bg-secondary">Missing</span>{% endif %}
+    </p>
+  </div>
+  <a href="{% url 'student_list' %}" class="btn btn-outline-secondary">Back to Students</a>
+</div>
+
+<div class="card p-4 mb-4">
+  <h5 class="fw-bold mb-2">Add More Face Photos (Upload or Webcam)</h5>
+  <p class="small text-muted">Any valid photos added here will automatically recalculate {{ student.full_name }}'s normalized SFace embedding.</p>
+  <form method="post" enctype="multipart/form-data" id="add-samples-form">
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+    <div class="mb-3">{{ form.face_images }}{{ form.face_images.errors }}</div>
+    <div class="row g-3 mb-3">
+      <div class="col-md-7"><video id="sample-webcam" autoplay playsinline class="w-100 rounded border bg-dark"></video><canvas id="sample-canvas" class="d-none"></canvas></div>
+      <div class="col-md-5 d-flex flex-column gap-2">
+        <button type="button" class="btn btn-outline-primary btn-sm" id="s-start">Start Webcam</button>
+        <button type="button" class="btn btn-outline-success btn-sm" id="s-cap" disabled>Capture Photo</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" id="s-stop" disabled>Stop Webcam</button>
+        <div class="small text-muted mt-2">Captured: <strong id="s-count">0</strong>/15</div>
+        <button type="button" class="btn btn-link btn-sm px-0 text-start" id="s-clear">Clear captures</button>
+      </div>
+    </div>
+    <button type="submit" class="btn btn-primary">Validate &amp; Add Samples</button>
+  </form>
+</div>
+
+<div class="row g-3">
+  {% for sample in samples %}
+  <div class="col-6 col-md-4 col-lg-3">
+    <div class="card p-2 h-100">
+      {% if sample.image %}
+      <img src="{{ sample.image.url }}" alt="Face sample" class="sample-thumb mb-2">
+      {% endif %}
+      <div class="small px-1 flex-grow-1">
+        <div class="fw-semibold text-truncate">{{ sample.source_filename|default:"sample" }}</div>
+        <div class="text-muted">Blur: {{ sample.blur_score|floatformat:1 }} | Bright: {{ sample.brightness|floatformat:1 }}</div>
+        <div class="text-muted">Face: {{ sample.face_width }}x{{ sample.face_height }}</div>
+      </div>
+      <form method="post" action="{% url 'delete_face_sample' student.pk sample.pk %}" class="mt-2">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-sm btn-outline-danger w-100">Remove Sample</button>
+      </form>
+    </div>
+  </div>
+  {% empty %}
+  <div class="col-12"><div class="alert alert-info">No face samples stored yet for this student.</div></div>
+  {% endfor %}
+</div>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+(() => {
+  const video = document.getElementById("sample-webcam");
+  const canvas = document.getElementById("sample-canvas");
+  const input = document.getElementById("id_face_images");
+  const startBtn = document.getElementById("s-start");
+  const capBtn = document.getElementById("s-cap");
+  const stopBtn = document.getElementById("s-stop");
+  const count = document.getElementById("s-count");
+  let stream = null, captured = [];
+
+  function sync() {
+    const dt = new DataTransfer();
+    captured.forEach(f => dt.items.add(f));
+    input.files = dt.files;
+    count.textContent = captured.length;
+  }
+  startBtn.addEventListener("click", async () => {
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
+      video.srcObject = stream;
+      capBtn.disabled = false; stopBtn.disabled = false; startBtn.disabled = true;
+    } catch (e) { alert("Could not access webcam."); }
+  });
+  capBtn.addEventListener("click", () => {
+    if (!video.videoWidth || captured.length >= 15) return;
+    canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+    canvas.getContext("2d").drawImage(video, 0, 0);
+    canvas.toBlob(b => {
+      if (!b) return;
+      captured.push(new File([b], `sample_${Date.now()}.jpg`, { type: "image/jpeg" }));
+      sync();
+    }, "image/jpeg", 0.9);
+  });
+  function stopCam() {
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    stream = null; video.srcObject = null;
+    capBtn.disabled = true; stopBtn.disabled = true; startBtn.disabled = false;
+  }
+  stopBtn.addEventListener("click", stopCam);
+  document.getElementById("s-clear").addEventListener("click", () => { captured = []; sync(); });
+  document.getElementById("add-samples-form").addEventListener("submit", stopCam);
+})();
+</script>
+{% endblock %}

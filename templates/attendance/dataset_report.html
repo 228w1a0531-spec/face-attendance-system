@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% block title %}Dataset Processing Report{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+  <div>
+    <h2 class="mb-1">Dataset Processing Report</h2>
+    <p class="text-muted mb-0">Audit every processed folder, accepted image, and rejected image with exact failure reasons.</p>
+  </div>
+  {% if run %}
+  <a class="btn btn-success" href="{% url 'dataset_report_csv' run.pk %}">Export CSV Report</a>
+  {% endif %}
+</div>
+
+{% if runs %}
+<form method="get" class="card card-body mb-4">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-4">
+      <label class="form-label small text-muted">Processing Run</label>
+      <select name="run" class="form-select">
+        {% for r in runs %}
+          <option value="{{ r.pk }}" {% if run and r.pk == run.pk %}selected{% endif %}>
+            Run #{{ r.pk }} - {{ r.status }} ({{ r.started_at|date:"Y-m-d H:i" }})
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small text-muted">Image Status</label>
+      <select name="status" class="form-select">
+        <option value="all" {% if status_filter == 'all' %}selected{% endif %}>All Images</option>
+        <option value="VALID" {% if status_filter == 'VALID' %}selected{% endif %}>Valid Only</option>
+        <option value="REJECTED" {% if status_filter == 'REJECTED' %}selected{% endif %}>Rejected Only</option>
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small text-muted">Search</label>
+      <input type="text" name="q" value="{{ query }}" class="form-control" placeholder="Filename, folder, or reason...">
+    </div>
+    <div class="col-md-2 d-flex gap-2">
+      <button type="submit" class="btn btn-dark flex-grow-1">Filter</button>
+    </div>
+  </div>
+</form>
+{% endif %}
+
+{% if run %}
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3 col-xl-2"><div class="card stat-card p-3"><div class="stat-label">Folders</div><div class="stat-value">{{ run.total_folders }}</div></div></div>
+  <div class="col-6 col-md-3 col-xl-2"><div class="card stat-card p-3"><div class="stat-label">Discovered</div><div class="stat-value">{{ run.total_images_discovered }}</div></div></div>
+  <div class="col-6 col-md-3 col-xl-2"><div class="card stat-card p-3"><div class="stat-label">Valid Images</div><div class="stat-value text-success">{{ run.total_valid_images }}</div></div></div>
+  <div class="col-6 col-md-3 col-xl-2"><div class="card stat-card p-3"><div class="stat-label">Rejected</div><div class="stat-value text-danger">{{ run.total_rejected_images }}</div></div></div>
+  <div class="col-6 col-md-3 col-xl-2"><div class="card stat-card p-3"><div class="stat-label">Faces Detected</div><div class="stat-value">{{ run.total_faces_detected }}</div></div></div>
+  <div class="col-6 col-md-3 col-xl-2"><div class="card stat-card p-3"><div class="stat-label">Student Embeddings</div><div class="stat-value text-primary">{{ run.total_embeddings_generated }}</div><div class="small text-muted">{{ run.duration_seconds|floatformat:2 }}s</div></div></div>
+</div>
+
+<div class="card p-3 mb-4">
+  <h5 class="mb-3">Student-Wise Image Counts</h5>
+  <div class="table-responsive">
+    <table class="table table-sm table-striped align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Folder</th>
+          <th>Student ID</th>
+          <th>Name</th>
+          <th>Discovered</th>
+          <th>Valid</th>
+          <th>Rejected</th>
+          <th>Embedding Generated</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for folder, stats in run.student_summary.items %}
+        <tr>
+          <td><code>{{ folder }}</code></td>
+          <td>{{ stats.student_id }}</td>
+          <td>{{ stats.student_name }}</td>
+          <td>{{ stats.discovered }}</td>
+          <td class="text-success fw-semibold">{{ stats.valid }}</td>
+          <td class="{% if stats.rejected %}text-danger fw-semibold{% endif %}">{{ stats.rejected }}</td>
+          <td>{% if stats.has_embedding %}<span class="badge text-bg-success">Yes</span>{% else %}<span class="badge text-bg-danger">No</span>{% endif %}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-muted text-center">No student summary available.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card p-3">
+  <h5 class="mb-3">Image Validation Details ({{ rejected_count }} rejected in run)</h5>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle">
+      <thead>
+        <tr>
+          <th>Folder</th>
+          <th>Filename</th>
+          <th>Student</th>
+          <th>Status</th>
+          <th>Faces</th>
+          <th>Metrics (Blur / Brightness / Size)</th>
+          <th>Rejection Reason</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in page_obj %}
+        <tr>
+          <td><code>{{ item.folder_name }}</code></td>
+          <td>{{ item.filename }}</td>
+          <td>{{ item.student.full_name|default:"-" }}</td>
+          <td>
+            {% if item.status == 'VALID' %}
+              <span class="badge text-bg-success">VALID</span>
+            {% else %}
+              <span class="badge text-bg-danger">REJECTED</span>
+            {% endif %}
+          </td>
+          <td>{{ item.faces_detected }}</td>
+          <td class="small text-muted">
+            {% if item.blur_score is not None %}blur={{ item.blur_score|floatformat:1 }}{% else %}-{% endif %} /
+            {% if item.brightness is not None %}bright={{ item.brightness|floatformat:1 }}{% else %}-{% endif %} /
+            {% if item.face_width %}{{ item.face_width }}x{{ item.face_height }}{% else %}-{% endif %}
+          </td>
+          <td class="text-danger small">{{ item.rejection_reason|default:"-" }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-center text-muted py-3">No image results matched your filter.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if page_obj.has_other_pages %}
+  <nav class="mt-3">
+    <ul class="pagination mb-0">
+      {% if page_obj.has_previous %}
+        <li class="page-item"><a class="page-link" href="?run={{ run.pk }}&status={{ status_filter }}&q={{ query }}&page={{ page_obj.previous_page_number }}">Previous</a></li>
+      {% endif %}
+      <li class="page-item disabled"><span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span></li>
+      {% if page_obj.has_next %}
+        <li class="page-item"><a class="page-link" href="?run={{ run.pk }}&status={{ status_filter }}&q={{ query }}&page={{ page_obj.next_page_number }}">Next</a></li>
+      {% endif %}
+    </ul>
+  </nav>
+  {% endif %}
+</div>
+{% else %}
+<div class="alert alert-info">No dataset processing runs recorded yet. Go to <a href="{% url 'dataset_enrollment' %}">Dataset Enrollment</a> to run enrollment.</div>
+{% endif %}
+{% endblock %}

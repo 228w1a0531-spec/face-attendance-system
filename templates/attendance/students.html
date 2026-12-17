@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block title %}Students - FaceAttend AI{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+  <div>
+    <h3 class="fw-bold mb-1">Student Management</h3>
+    <p class="text-muted mb-0">Register new people outside the initial dataset, edit emails, manage face samples, or delete biometrics.</p>
+  </div>
+  <a class="btn btn-primary" href="{% url 'register_student' %}"><i class="bi bi-person-plus me-1"></i>Register New Person</a>
+</div>
+
+<form method="get" class="card card-body mb-4">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-5">
+      <label class="form-label small text-muted">Search</label>
+      <input type="text" name="q" value="{{ query }}" class="form-control" placeholder="Name, Student ID, email, or folder...">
+    </div>
+    <div class="col-md-4">
+      <label class="form-label small text-muted">Filter</label>
+      <select name="status" class="form-select">
+        <option value="all" {% if status_filter == 'all' %}selected{% endif %}>All Students</option>
+        <option value="enrolled" {% if status_filter == 'enrolled' %}selected{% endif %}>Has Face Embedding</option>
+        <option value="unenrolled" {% if status_filter == 'unenrolled' %}selected{% endif %}>Missing Embedding</option>
+        <option value="active" {% if status_filter == 'active' %}selected{% endif %}>Active</option>
+        <option value="inactive" {% if status_filter == 'inactive' %}selected{% endif %}>Inactive</option>
+      </select>
+    </div>
+    <div class="col-md-3 d-flex gap-2">
+      <button type="submit" class="btn btn-dark flex-grow-1">Apply</button>
+      <a href="{% url 'student_list' %}" class="btn btn-outline-secondary">Reset</a>
+    </div>
+  </div>
+</form>
+
+<div class="card p-3">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Full Name</th>
+          <th>Source</th>
+          <th>Email</th>
+          <th>Samples</th>
+          <th>Embedding</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for st in page_obj %}
+        <tr>
+          <td><strong>{{ st.student_id }}</strong></td>
+          <td class="fw-semibold">{{ st.full_name }}</td>
+          <td><code>{{ st.folder_name|default:"manual / app" }}</code></td>
+          <td>
+            {{ st.email }}
+            {% if st.is_placeholder_email %}
+              <span class="badge text-bg-warning" title="Update to a real email for Gmail delivery">Placeholder</span>
+            {% endif %}
+          </td>
+          <td>{{ st.valid_sample_count }}</td>
+          <td>
+            {% if st.has_embedding %}
+              <span class="badge text-bg-success">Ready</span>
+            {% else %}
+              <span class="badge text-bg-secondary">Missing</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if st.is_active %}
+              <span class="badge text-bg-primary">Active</span>
+            {% else %}
+              <span class="badge text-bg-dark">Inactive</span>
+            {% endif %}
+          </td>
+          <td>
+            <div class="d-flex flex-wrap gap-1">
+              <a href="{% url 'student_samples' st.pk %}" class="btn btn-sm btn-outline-primary" title="Manage / Add Face Samples">
+                <i class="bi bi-images"></i> Samples
+              </a>
+              <a href="{% url 'edit_student' st.pk %}" class="btn btn-sm btn-outline-secondary" title="Edit Profile / Email">
+                <i class="bi bi-pencil"></i> Edit
+              </a>
+              <form method="post" action="{% url 'toggle_student_active' st.pk %}">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-outline-dark">
+                  {% if st.is_active %}Deactivate{% else %}Activate{% endif %}
+                </button>
+              </form>
+              <form method="post" action="{% url 'delete_student_biometrics' st.pk %}" onsubmit="return confirm('Delete all biometric samples and embedding for {{ st.full_name }}?');">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-outline-danger" {% if not st.has_embedding and st.valid_sample_count == 0 %}disabled{% endif %}>
+                  Clear Biometrics
+                </button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8" class="text-center text-muted py-4">No students matched your filter.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if page_obj.has_other_pages %}
+  <nav class="mt-3">
+    <ul class="pagination mb-0">
+      {% if page_obj.has_previous %}
+        <li class="page-item"><a class="page-link" href="?q={{ query }}&status={{ status_filter }}&page={{ page_obj.previous_page_number }}">Previous</a></li>
+      {% endif %}
+      <li class="page-item disabled"><span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span></li>
+      {% if page_obj.has_next %}
+        <li class="page-item"><a class="page-link" href="?q={{ query }}&status={{ status_filter }}&page={{ page_obj.next_page_number }}">Next</a></li>
+      {% endif %}
+    </ul>
+  </nav>
+  {% endif %}
+</div>
+{% endblock %}

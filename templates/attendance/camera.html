@@ -1,0 +1,276 @@
+{% extends "base.html" %}
+{% block title %}Live Recognition - FaceAttend AI{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+  <div>
+    <h3 class="fw-bold mb-1">Live Webcam Face Recognition</h3>
+    <p class="text-muted mb-0 small">
+      Threshold: <strong>{{ cfg.face_match_threshold|floatformat:3 }}</strong> &bull;
+      Temporal Confirmation: <strong>{{ cfg.temporal_consistency_frames }} consecutive frame(s)</strong> &bull;
+      Active Enrolled Students: <strong>{{ enrolled_count }}</strong>
+    </p>
+  </div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-primary btn-sm" href="{% url 'register_student' %}"><i class="bi bi-person-plus me-1"></i>Add New Person</a>
+    <a class="btn btn-outline-secondary btn-sm" href="{% url 'system_settings' %}"><i class="bi bi-sliders me-1"></i>Settings</a>
+  </div>
+</div>
+
+<div class="alert alert-warning py-2 small">
+  <i class="bi bi-shield-exclamation me-1"></i>
+  <strong>Security Notice:</strong> Liveness detection / anti-spoofing is <strong>not</strong> implemented in this version. Use Browser Webcam mode on cloud deployments (Render / Vercel) and mobile devices.
+</div>
+
+{% if not models_status.both_ready %}
+<div class="alert alert-danger">ONNX models are missing. Run <code>python manage.py download_face_models</code> first.</div>
+{% endif %}
+
+<ul class="nav nav-pills mb-3" id="cameraModeTabs" role="tablist">
+  <li class="nav-item" role="presentation">
+    <button class="nav-link active" id="browser-tab" data-bs-toggle="pill" data-bs-target="#browser-pane" type="button" role="tab">
+      <i class="bi bi-webcam me-1"></i>Browser Webcam (Local + Cloud / Mobile)
+    </button>
+  </li>
+  <li class="nav-item" role="presentation">
+    <button class="nav-link" id="server-tab" data-bs-toggle="pill" data-bs-target="#server-pane" type="button" role="tab">
+      <i class="bi bi-pc-display me-1"></i>Server Local Webcam (Localhost Only)
+    </button>
+  </li>
+</ul>
+
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="tab-content">
+      <div class="tab-pane fade show active" id="browser-pane" role="tabpanel">
+        <div class="card p-3">
+          <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+            <div class="d-flex gap-2">
+              <button type="button" id="btn-start-browser" class="btn btn-success btn-sm"><i class="bi bi-play-fill me-1"></i>Start Browser Camera</button>
+              <button type="button" id="btn-stop-browser" class="btn btn-outline-danger btn-sm" disabled><i class="bi bi-stop-fill me-1"></i>Stop</button>
+            </div>
+            <span id="browser-cam-badge" class="badge text-bg-secondary">Camera Stopped</span>
+          </div>
+          <div class="camera-stage">
+            <video id="live-video" autoplay playsinline muted></video>
+            <canvas id="overlay-canvas" class="camera-overlay"></canvas>
+            <canvas id="capture-canvas" class="d-none"></canvas>
+          </div>
+          <div id="marked-toast" class="alert alert-success mt-3 d-none mb-0 py-2"></div>
+        </div>
+      </div>
+
+      <div class="tab-pane fade" id="server-pane" role="tabpanel">
+        <div class="card p-3 text-center">
+          {% if is_cloud %}
+            <div class="alert alert-info mb-0">Server-side <code>cv2.VideoCapture</code> requires a local laptop webcam. Use the <strong>Browser Webcam</strong> tab on cloud deployments.</div>
+          {% else %}
+            <div class="camera-stage">
+              <img id="server-stream-img" data-src="{% url 'video_feed' %}" alt="Server webcam stream">
+            </div>
+            <div class="mt-3 d-flex justify-content-center gap-2">
+              <button type="button" id="btn-start-server" class="btn btn-primary btn-sm">Connect Server Stream</button>
+              <button type="button" id="btn-stop-server" class="btn btn-outline-secondary btn-sm">Disconnect</button>
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="card p-3 mb-3">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h6 class="fw-bold mb-0">Live Detection Status</h6>
+        <span class="small text-muted" id="status-time">-</span>
+      </div>
+      <div id="detection-list" class="small text-muted">Start camera to recognize enrolled students or newly added people.</div>
+    </div>
+
+    <div class="card p-3">
+      <h6 class="fw-bold mb-2">Marked Today ({{ today_marked|length }})</h6>
+      <div id="today-marked-list" class="small">
+        {% for rec in today_marked %}
+          <div class="d-flex justify-content-between border-bottom py-1">
+            <span>{{ rec.student.full_name }} (<code>{{ rec.student.student_id }}</code>)</span>
+            <span class="text-success fw-semibold">{{ rec.marked_at|date:"H:i:s" }}</span>
+          </div>
+        {% empty %}
+          <div class="text-muted">No one marked yet today.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+(() => {
+  const video = document.getElementById("live-video");
+  const overlay = document.getElementById("overlay-canvas");
+  const capture = document.getElementById("capture-canvas");
+  const startBtn = document.getElementById("btn-start-browser");
+  const stopBtn = document.getElementById("btn-stop-browser");
+  const camBadge = document.getElementById("browser-cam-badge");
+  const detectionList = document.getElementById("detection-list");
+  const statusTime = document.getElementById("status-time");
+  const markedToast = document.getElementById("marked-toast");
+  const csrfToken = "{{ csrf_token }}";
+
+  let stream = null;
+  let timer = null;
+  let busy = false;
+
+  function renderDetections(detections, frameW, frameH) {
+    statusTime.textContent = new Date().toLocaleTimeString();
+    const ctx = overlay.getContext("2d");
+    overlay.width = video.videoWidth || frameW || 640;
+    overlay.height = video.videoHeight || frameH || 480;
+    ctx.clearRect(0, 0, overlay.width, overlay.height);
+
+    if (!detections || detections.length === 0) {
+      detectionList.innerHTML = '<div class="text-muted">No face detected in frame.</div>';
+      return;
+    }
+
+    const scaleX = frameW ? (overlay.width / frameW) : 1;
+    const scaleY = frameH ? (overlay.height / frameH) : 1;
+
+    detectionList.innerHTML = detections.map(d => {
+      const [bx, by, bw, bh] = d.bbox || [0, 0, 0, 0];
+      const x = bx * scaleX, y = by * scaleY, w = bw * scaleX, h = bh * scaleY;
+      const color = d.status === "RECOGNIZED" ? "#16a34a" : (d.status === "CONFIRMING" ? "#f59e0b" : "#dc2626");
+      const label = d.status === "UNKNOWN"
+        ? `Unknown Person (${d.similarity})`
+        : `${d.student_name} | ${d.student_id} | ${d.similarity}`;
+
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(x, y, w, h);
+      ctx.font = "bold 14px Plus Jakarta Sans, sans-serif";
+      const textW = ctx.measureText(label).width + 12;
+      ctx.fillStyle = color;
+      ctx.fillRect(x, Math.max(0, y - 24), textW, 22);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText(label, x + 6, Math.max(16, y - 8));
+
+      if (d.attendance_marked) {
+        markedToast.textContent = `Attendance marked for ${d.student_name} (${d.student_id})!`;
+        markedToast.classList.remove("d-none");
+      }
+
+      const badgeClass = d.status === "RECOGNIZED" ? "text-bg-success" : (d.status === "CONFIRMING" ? "text-bg-warning" : "text-bg-danger");
+      return `
+        <div class="border rounded p-2 mb-2 bg-light">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <strong>${d.student_name}</strong>
+            <span class="badge ${badgeClass}">${d.status}</span>
+          </div>
+          <div>ID: <code>${d.student_id}</code> &bull; Score: <strong>${d.similarity}</strong> (min ${d.threshold})</div>
+          ${d.status === "CONFIRMING" ? `<div class="text-muted">Confirming: ${d.consecutive_hits}/${d.required_hits}</div>` : ""}
+        </div>
+      `;
+    }).join("");
+  }
+
+  async function sendFrame() {
+    if (!stream || busy || !video.videoWidth) return;
+    busy = true;
+    try {
+      const targetW = Math.min(640, video.videoWidth);
+      const targetH = Math.round(video.videoHeight * (targetW / video.videoWidth));
+      capture.width = targetW;
+      capture.height = targetH;
+      capture.getContext("2d").drawImage(video, 0, 0, targetW, targetH);
+
+      const blob = await new Promise(resolve => capture.toBlob(resolve, "image/jpeg", 0.85));
+      if (!blob) return;
+      const fd = new FormData();
+      fd.append("frame", blob, "frame.jpg");
+
+      const resp = await fetch("{% url 'recognize_frame_api' %}", {
+        method: "POST",
+        headers: { "X-CSRFToken": csrfToken },
+        body: fd
+      });
+      const data = await resp.json();
+      if (resp.ok) {
+        renderDetections(data.detections, data.frame_width, data.frame_height);
+      } else {
+        detectionList.innerHTML = `<div class="text-danger">${data.error || "Recognition failed."}</div>`;
+      }
+    } catch (err) {
+      detectionList.innerHTML = `<div class="text-danger">Network error sending frame.</div>`;
+    } finally {
+      busy = false;
+    }
+  }
+
+  startBtn.addEventListener("click", async () => {
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "user", width: { ideal: 960 }, height: { ideal: 540 } },
+        audio: false
+      });
+      video.srcObject = stream;
+      startBtn.disabled = true;
+      stopBtn.disabled = false;
+      camBadge.className = "badge text-bg-success";
+      camBadge.textContent = "Live Recognizing";
+      timer = setInterval(sendFrame, 550);
+    } catch (err) {
+      alert("Unable to access webcam. Allow camera permission over HTTPS or localhost.");
+    }
+  });
+
+  function stopBrowserCamera() {
+    if (timer) clearInterval(timer);
+    timer = null;
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    stream = null;
+    video.srcObject = null;
+    const ctx = overlay.getContext("2d");
+    ctx.clearRect(0, 0, overlay.width, overlay.height);
+    startBtn.disabled = false;
+    stopBtn.disabled = true;
+    camBadge.className = "badge text-bg-secondary";
+    camBadge.textContent = "Camera Stopped";
+  }
+
+  stopBtn.addEventListener("click", stopBrowserCamera);
+  window.addEventListener("beforeunload", stopBrowserCamera);
+
+  // Server stream optional controls
+  const sImg = document.getElementById("server-stream-img");
+  const sStart = document.getElementById("btn-start-server");
+  const sStop = document.getElementById("btn-stop-server");
+  let serverPoll = null;
+  if (sImg && sStart && sStop) {
+    sStart.addEventListener("click", () => {
+      sImg.src = sImg.dataset.src;
+      if (!serverPoll) {
+        serverPoll = setInterval(async () => {
+          try {
+            const r = await fetch("{% url 'camera_status' %}");
+            if (r.ok) {
+              const d = await r.json();
+              statusTime.textContent = d.updated_at || "-";
+              if (d.detections && d.detections.length) {
+                detectionList.innerHTML = d.detections.map(x => `
+                  <div class="border rounded p-2 mb-2 bg-light">
+                    <strong>${x.student_name}</strong> (${x.status}) - ${x.similarity}
+                  </div>
+                `).join("");
+              }
+            }
+          } catch (e) {}
+        }, 1000);
+      }
+    });
+    sStop.addEventListener("click", () => {
+      sImg.removeAttribute("src");
+      if (serverPoll) { clearInterval(serverPoll); serverPoll = null; }
+    });
+  }
+})();
+</script>
+{% endblock %}

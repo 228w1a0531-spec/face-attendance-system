@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Edit Student - {{ student.full_name }}{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h3 class="fw-bold mb-1">Edit Student</h3>
+    <p class="text-muted mb-0">Update details or replace placeholder email for {{ student.full_name }}.</p>
+  </div>
+  <a href="{% url 'student_list' %}" class="btn btn-outline-secondary">Back to Students</a>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-6">
+    <form method="post" class="card p-4">
+      {% csrf_token %}
+      <div class="mb-3"><label class="form-label">Student ID</label>{{ form.student_id }}{{ form.student_id.errors }}</div>
+      <div class="mb-3"><label class="form-label">Full Name</label>{{ form.full_name }}{{ form.full_name.errors }}</div>
+      <div class="mb-3"><label class="form-label">Email Address</label>{{ form.email }}{{ form.email.errors }}</div>
+      <div class="form-check mb-4">
+        {{ form.is_active }}
+        <label class="form-check-label" for="{{ form.is_active.id_for_label }}">Active (included in live recognition)</label>
+      </div>
+      <div class="d-flex gap-2">
+        <button type="submit" class="btn btn-primary">Save Changes</button>
+        <a href="{% url 'student_samples' student.pk %}" class="btn btn-outline-primary">Manage Face Samples</a>
+      </div>
+    </form>
+  </div>
+  <div class="col-lg-6">
+    <div class="card p-4 border-danger border-opacity-25">
+      <h6 class="fw-bold text-danger mb-2">Danger Zone</h6>
+      <p class="small text-muted">Deleting a student removes their profile and biometric samples (only allowed if they have no recorded attendance history).</p>
+      <form method="post" action="{% url 'delete_student' student.pk %}" onsubmit="return confirm('Permanently delete {{ student.full_name }}?');">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-outline-danger btn-sm">Delete Student Record</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

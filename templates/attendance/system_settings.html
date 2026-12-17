@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}System Settings{% endblock %}
+{% block content %}
+<h2 class="mb-1">System Settings</h2>
+<p class="text-muted mb-4">Configure recognition thresholds, image quality gates, dataset directory, and inspect model &amp; SMTP status.</p>
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <form method="post" class="card p-4">
+      {% csrf_token %}
+      <h5 class="mb-3">Recognition &amp; Quality Parameters</h5>
+      <div class="row g-3">
+        {% for field in form %}
+        <div class="col-md-6">
+          <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% if field.errors %}<div class="text-danger small">{{ field.errors }}</div>{% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      <div class="mt-4">
+        <button type="submit" class="btn btn-primary">Save Settings</button>
+      </div>
+    </form>
+  </div>
+  <div class="col-lg-5">
+    <div class="card p-4 mb-4">
+      <h5 class="mb-3">Calibration Summary</h5>
+      {% if cfg.calibration_summary %}
+        <ul class="list-unstyled small mb-0">
+          {% for k, v in cfg.calibration_summary.items %}
+          <li class="d-flex justify-content-between border-bottom py-1">
+            <span class="text-muted">{{ k }}</span>
+            <strong>{{ v }}</strong>
+          </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="text-muted small mb-0">Not calibrated yet. Run <code>python manage.py calibrate_recognition --save</code> or use Dataset Enrollment.</p>
+      {% endif %}
+    </div>
+
+    <div class="card p-4 mb-4">
+      <h5 class="mb-3">ONNX Model Status</h5>
+      <p class="small mb-1"><strong>YuNet:</strong> {% if models_status.detector_ok %}<span class="text-success">Verified</span>{% else %}<span class="text-danger">{{ models_status.detector_msg }}</span>{% endif %}</p>
+      <p class="small text-muted mb-2"><code>{{ models_status.detector_path }}</code></p>
+      <p class="small mb-1"><strong>SFace:</strong> {% if models_status.recognizer_ok %}<span class="text-success">Verified</span>{% else %}<span class="text-danger">{{ models_status.recognizer_msg }}</span>{% endif %}</p>
+      <p class="small text-muted mb-0"><code>{{ models_status.recognizer_path }}</code></p>
+    </div>
+
+    <div class="card p-4">
+      <h5 class="mb-3">Gmail SMTP Configuration</h5>
+      <ul class="list-unstyled small mb-0">
+        <li><strong>Backend:</strong> <code>{{ smtp_info.backend }}</code></li>
+        <li><strong>Host / Port:</strong> {{ smtp_info.host }}:{{ smtp_info.port }} (TLS={{ smtp_info.use_tls }})</li>
+        <li><strong>Host User:</strong> {{ smtp_info.user }}</li>
+        <li><strong>App Password:</strong> {% if smtp_info.password_configured %}<span class="badge text-bg-success">Configured via .env</span>{% else %}<span class="badge text-bg-warning">Not configured</span>{% endif %}</li>
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

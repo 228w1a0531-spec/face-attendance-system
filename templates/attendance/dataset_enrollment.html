@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block title %}Dataset Enrollment{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+  <div>
+    <h2 class="mb-1">Dataset Enrollment</h2>
+    <p class="text-muted mb-0">Scan student image folders, validate faces with YuNet, extract SFace embeddings, and calibrate threshold.</p>
+  </div>
+  {% if latest_run %}
+  <a class="btn btn-outline-secondary" href="{% url 'dataset_report' %}?run={{ latest_run.pk }}">Latest Report (Run #{{ latest_run.pk }})</a>
+  {% endif %}
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-6">
+    <div class="card p-3 h-100">
+      <h5>Model Readiness</h5>
+      <ul class="list-unstyled mb-0 small">
+        <li class="mb-2">
+          <strong>YuNet Detector:</strong>
+          {% if models_status.detector_ok %}
+            <span class="badge text-bg-success">Ready</span>
+          {% else %}
+            <span class="badge text-bg-danger">Missing</span>
+          {% endif %}
+          <div class="text-muted"><code>{{ models_status.detector_path }}</code></div>
+        </li>
+        <li>
+          <strong>SFace Recognizer:</strong>
+          {% if models_status.recognizer_ok %}
+            <span class="badge text-bg-success">Ready</span>
+          {% else %}
+            <span class="badge text-bg-danger">Missing</span>
+          {% endif %}
+          <div class="text-muted"><code>{{ models_status.recognizer_path }}</code></div>
+        </li>
+      </ul>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="card p-3 h-100">
+      <h5>Dataset Actions</h5>
+      <p class="small text-muted mb-2">Dataset directory: <code>{{ cfg.dataset_dir }}</code></p>
+      <div class="d-flex flex-wrap gap-2">
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="sync_mapping">
+          <button type="submit" class="btn btn-outline-primary">Sync 14 Student Mapping</button>
+        </form>
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="process_resume">
+          <button type="submit" class="btn btn-primary" {% if not models_status.both_ready %}disabled{% endif %}>
+            {% if interrupted_run %}Resume Interrupted Run{% else %}Process Dataset (Idempotent){% endif %}
+          </button>
+        </form>
+        <form method="post" onsubmit="return confirm('Reprocess all images from scratch and replace existing FaceSamples?');">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="process_force">
+          <button type="submit" class="btn btn-outline-danger" {% if not models_status.both_ready %}disabled{% endif %}>Force Reprocess All</button>
+        </form>
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="calibrate">
+          <button type="submit" class="btn btn-success">Calibrate &amp; Save Threshold</button>
+        </form>
+      </div>
+      <div class="small text-muted mt-2">
+        Current threshold: <strong>{{ cfg.face_match_threshold|floatformat:3 }}</strong>
+        {% if cfg.calibrated_at %}(calibrated {{ cfg.calibrated_at|date:"Y-m-d H:i" }}){% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+{% if scan_error %}
+<div class="alert alert-danger">{{ scan_error }}</div>
+{% endif %}
+
+<div class="card p-3">
+  <h5 class="mb-3">Discovered Student Folders ({{ discovered_folders|length }})</h5>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Folder Name</th>
+          <th>Mapped Student ID</th>
+          <th>Mapped Name</th>
+          <th>Email</th>
+          <th>Supported Images</th>
+          <th>Enrolled Samples</th>
+          <th>Embedding</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for f in discovered_folders %}
+        <tr>
+          <td><code>{{ f.folder_name }}</code></td>
+          <td>{{ f.student.student_id|default:"-" }}</td>
+          <td>{{ f.student.full_name|default:"Unmapped Folder" }}</td>
+          <td>
+            {% if f.student %}
+              {{ f.student.email }}
+              {% if f.student.is_placeholder_email %}<span class="badge text-bg-warning">Placeholder</span>{% endif %}
+            {% else %}-{% endif %}
+          </td>
+          <td>{{ f.image_paths|length }}</td>
+          <td>{{ f.student.valid_sample_count|default:0 }}</td>
+          <td>
+            {% if f.student and f.student.has_embedding %}
+              <span class="badge text-bg-success">Ready</span>
+            {% else %}
+              <span class="badge text-bg-secondary">Pending</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-center text-muted py-3">No dataset folders discovered.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

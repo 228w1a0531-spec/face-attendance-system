@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Register Student{% endblock %}
+{% block content %}
+<h2>Register Student</h2>
+<p class="text-muted">Choose manual upload or laptop webcam capture. At least {{ min_samples }} valid image(s) required (JPG, JPEG, PNG, BMP, WEBP).</p>
+<div class="alert alert-info">Quality checks: exactly one face, minimum face size, adequate lighting, and acceptable sharpness.</div>
+<form method="post" enctype="multipart/form-data" class="card card-body" id="registration-form">
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+  <div class="mb-3"><label class="form-label">Student ID</label>{{ form.student_id }}{{ form.student_id.errors }}</div>
+  <div class="mb-3"><label class="form-label">Full Name</label>{{ form.full_name }}{{ form.full_name.errors }}</div>
+  <div class="mb-3"><label class="form-label">Student Email</label>{{ form.email }}{{ form.email.errors }}</div>
+  <hr><h5>Option A - Manual Image Upload</h5>
+  <div class="mb-3">{{ form.face_images }}{{ form.face_images.errors }}</div>
+  <hr><h5>Option B - Laptop Webcam Capture</h5>
+  <p class="small text-muted">Allow camera access. Capture images with small natural changes in angle and lighting.</p>
+  <div class="row g-3">
+    <div class="col-lg-8"><video id="webcam" autoplay playsinline class="w-100 rounded border bg-dark"></video><canvas id="capture-canvas" class="d-none"></canvas></div>
+    <div class="col-lg-4">
+      <div class="d-grid gap-2">
+        <button type="button" class="btn btn-outline-primary" id="start-camera">Start Webcam</button>
+        <button type="button" class="btn btn-outline-success" id="capture-photo" disabled>Capture Image</button>
+        <button type="button" class="btn btn-outline-secondary" id="stop-camera" disabled>Stop Webcam</button>
+      </div>
+      <p class="mt-3 mb-1">Captured images: <strong id="capture-count">0</strong>/15</p>
+      <div id="capture-preview" class="small text-muted">No images captured yet.</div>
+      <button type="button" class="btn btn-sm btn-link px-0" id="clear-captures">Clear webcam captures</button>
+    </div>
+  </div>
+  <hr><button class="btn btn-primary" type="submit">Validate Images and Register Student</button>
+</form>
+<script>
+(() => {
+  const video = document.getElementById("webcam");
+  const canvas = document.getElementById("capture-canvas");
+  const input = document.getElementById("id_face_images");
+  const startBtn = document.getElementById("start-camera");
+  const captureBtn = document.getElementById("capture-photo");
+  const stopBtn = document.getElementById("stop-camera");
+  const count = document.getElementById("capture-count");
+  const preview = document.getElementById("capture-preview");
+  let stream = null, captured = [];
+
+  function updateInput() {
+    const transfer = new DataTransfer();
+    captured.forEach(file => transfer.items.add(file));
+    input.files = transfer.files;
+    count.textContent = captured.length;
+    preview.textContent = captured.length ? captured.map((f,i) => `${i+1}. ${f.name}`).join(" | ") : "No images captured yet.";
+  }
+  startBtn.addEventListener("click", async () => {
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:1280},height:{ideal:720}},audio:false});
+      video.srcObject = stream;
+      captureBtn.disabled = false; stopBtn.disabled = false; startBtn.disabled = true;
+    } catch (err) {
+      alert("Could not access webcam. Check browser permission and open this page on localhost.");
+    }
+  });
+  captureBtn.addEventListener("click", () => {
+    if (!video.videoWidth) return;
+    if (captured.length >= 15) { alert("Maximum 15 images."); return; }
+    canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+    canvas.getContext("2d").drawImage(video,0,0);
+    canvas.toBlob(blob => {
+      if (!blob) return;
+      captured.push(new File([blob],`webcam_${Date.now()}.jpg`,{type:"image/jpeg"}));
+      updateInput();
+    },"image/jpeg",0.92);
+  });
+  function stopCamera() {
+    if (stream) stream.getTracks().forEach(track => track.stop());
+    stream = null; video.srcObject = null;
+    captureBtn.disabled = true; stopBtn.disabled = true; startBtn.disabled = false;
+  }
+  stopBtn.addEventListener("click",stopCamera);
+  document.getElementById("clear-captures").addEventListener("click",() => {captured=[];updateInput();});
+  document.getElementById("registration-form").addEventListener("submit",stopCamera);
+  window.addEventListener("beforeunload",stopCamera);
+})();
+</script>
+{% endblock %}
