@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "fluid": true,
-  "buildCommand": "python3 manage.py download_face_models && python3 manage.py collectstatic --noinput",
+  "buildCommand": "python3 manage.py download_face_models && python3 manage.py collectstatic --noinput && python3 manage.py bootstrap_cloud",
   "functions": {
     "config/wsgi.py": {
       "maxDuration": 60

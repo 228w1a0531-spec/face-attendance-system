@@ -98,10 +98,11 @@ if DATABASE_URL and importlib.util.find_spec("dj_database_url") is not None:
     DATABASES = {
         "default": dj_database_url.parse(
             DATABASE_URL,
-            conn_max_age=600,
+            conn_max_age=0 if IS_VERCEL else 600,
             ssl_require=_require_ssl,
         )
     }
+    DATABASES["default"]["CONN_HEALTH_CHECKS"] = True
     DB_IS_EPHEMERAL = False
     DB_BACKEND_LABEL = "PostgreSQL (Persistent)"
 else:
