@@ -83,3 +83,11 @@
 [2026-12-17 16:37:39,581] INFO attendance: Marked attendance for s.gopi (2000) on 2026-12-17 (confidence=0.77)
 [2026-12-17 16:37:39,586] WARNING attendance: Failed sending attendance email to sgopi@gmail.com: SMTP unreachable
 [2026-12-17 16:37:39,599] INFO attendance: Attendance email sent to sgopi@gmail.com
+[2026-12-17 16:47:41,136] INFO attendance: Saved calibrated recognition threshold 0.300
+[2026-12-17 16:47:42,767] INFO attendance: Marked attendance for Karthik New (2099) on 2026-12-17 (confidence=1.0)
+[2026-12-17 16:47:42,816] INFO attendance: Attendance email sent to karthik2099@gmail.com
+[2026-12-17 16:47:43,599] INFO attendance: Marked attendance for m.gopi (2001) on 2026-12-17 (confidence=0.82)
+[2026-12-17 16:47:43,602] INFO attendance: Attendance email sent to gopi@gmail.com
+[2026-12-17 16:47:43,613] INFO attendance: Marked attendance for s.gopi (2000) on 2026-12-17 (confidence=0.77)
+[2026-12-17 16:47:43,615] WARNING attendance: Failed sending attendance email to sgopi@gmail.com: SMTP unreachable
+[2026-12-17 16:47:43,617] INFO attendance: Attendance email sent to sgopi@gmail.com
