@@ -7,7 +7,8 @@ __pycache__/
 *.pyo
 logs/
 media/
-reports/
+reports/*
+!reports/enrolled_embeddings.json
 staticfiles/
 .git/
 student dataset/
