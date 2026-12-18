@@ -851,6 +851,26 @@ class SchoolBusLoginLogoutAndRolePermissionsTests(TestCase):
             self.assertEqual(resp.status_code, 302)
             self.assertEqual(self.client.get(reverse("system_settings")).status_code, 200)
 
+    def test_static_admin_and_teacher_credentials_work_out_of_the_box(self):
+        # Static Teacher login works without manual registration or env setup
+        t_resp = self.client.post(
+            reverse("user_login"),
+            {"login_role": "user", "username": "teacher", "password": "Teacher@123"},
+        )
+        self.assertEqual(t_resp.status_code, 302)
+        self.assertEqual(self.client.get(reverse("dataset_enrollment")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("system_settings")).status_code, 403)
+        self.client.logout()
+
+        # Static Admin login works without manual createsuperuser or env setup
+        a_resp = self.client.post(
+            reverse("admin_login"),
+            {"login_role": "admin", "username": "admin", "password": "Admin@123"},
+        )
+        self.assertEqual(a_resp.status_code, 302)
+        self.assertEqual(self.client.get(reverse("system_settings")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("user_management")).status_code, 200)
+
 
 
 
