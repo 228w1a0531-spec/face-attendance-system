@@ -1228,9 +1228,13 @@ def role_login_view(request, default_role: str = "user"):
     next_url = request.POST.get("next") or request.GET.get("next") or ""
 
     if request.method == "POST":
-        username = request.POST.get("username", "").strip()
+        raw_username = request.POST.get("username", "").strip()
         password = request.POST.get("password", "")
-        user = authenticate(request, username=username, password=password)
+        user = authenticate(request, username=raw_username, password=password)
+        if user is None and raw_username:
+            matched = get_user_model().objects.filter(username__iexact=raw_username).first()
+            if matched is not None:
+                user = authenticate(request, username=matched.username, password=password)
         if user is None:
             error_message = "Invalid username or password."
         elif not user.is_active:
