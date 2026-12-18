@@ -832,6 +832,25 @@ class SchoolBusLoginLogoutAndRolePermissionsTests(TestCase):
         admin_dash_html = self.client.get(reverse("dashboard")).content.decode("utf-8")
         self.assertNotIn('href="/admin/"', admin_dash_html)
 
+    def test_fixed_admin_auto_sync_from_env_on_admin_login(self):
+        import os
+
+        with patch.dict(
+            os.environ,
+            {
+                "DJANGO_SUPERUSER_USERNAME": "fixedadmin",
+                "DJANGO_SUPERUSER_EMAIL": "fixed@school.edu",
+                "DJANGO_SUPERUSER_PASSWORD": "FixedPassword123!",
+            },
+            clear=False,
+        ):
+            resp = self.client.post(
+                reverse("admin_login"),
+                {"login_role": "admin", "username": "FixedAdmin", "password": "FixedPassword123!"},
+            )
+            self.assertEqual(resp.status_code, 302)
+            self.assertEqual(self.client.get(reverse("system_settings")).status_code, 200)
+
 
 
 
