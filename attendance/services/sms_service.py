@@ -48,15 +48,29 @@ def build_present_sms_message(attendance: Attendance) -> str:
     student = attendance.student
     local_dt = timezone.localtime(attendance.marked_at)
     return (
-        f"FaceAttend: {student.full_name} (ID {student.student_id}) marked PRESENT on "
+        f"AI School Bus: {student.full_name} (ID {student.student_id}) LOGIN / PRESENT on "
         f"{attendance.date.strftime('%d-%m-%Y')} at {local_dt.strftime('%I:%M %p')}."
     )
 
 
 def build_absent_sms_message(student: Student, target_date: date) -> str:
     return (
-        f"FaceAttend Alert: {student.full_name} (ID {student.student_id}) is marked ABSENT on "
-        f"{target_date.strftime('%d-%m-%Y')}. Contact admin if this is an error."
+        f"AI School Bus Alert: {student.full_name} (ID {student.student_id}) is marked ABSENT on "
+        f"{target_date.strftime('%d-%m-%Y')}. Contact teacher/admin if this is an error."
+    )
+
+
+def build_bus_event_sms_message(attendance: Attendance, event_type: str, event_time=None) -> str:
+    student = attendance.student
+    local_dt = timezone.localtime(event_time or timezone.now())
+    if event_type == "LOGOUT":
+        return (
+            f"AI School Bus LOGOUT: {student.full_name} (ID {student.student_id}) dropped off on "
+            f"{attendance.date.strftime('%d-%m-%Y')} at {local_dt.strftime('%I:%M %p')}."
+        )
+    return (
+        f"AI School Bus LOGIN: {student.full_name} (ID {student.student_id}) boarded bus (Trip #{attendance.trip_count}) on "
+        f"{attendance.date.strftime('%d-%m-%Y')} at {local_dt.strftime('%I:%M %p')}."
     )
 
 
@@ -202,6 +216,29 @@ def send_absent_sms_notification(student: Student, target_date: date | None = No
         notification_type="ABSENT",
         target_date=day,
         phone_number=student.phone_number or "",
+        message=message,
+        provider=(settings.SMS_PROVIDER or "console").lower(),
+        status="PENDING",
+    )
+    return _dispatch_sms_log(sms_log)
+
+
+def send_bus_event_sms_notification(
+    attendance: Attendance,
+    event_type: str,
+    event_time=None,
+) -> SmsLog | None:
+    student = attendance.student
+    if not student.phone_number:
+        return None
+    notif_type = "BUS_LOGOUT" if event_type == "LOGOUT" else "BUS_LOGIN"
+    message = build_bus_event_sms_message(attendance, event_type, event_time=event_time)
+    sms_log = SmsLog.objects.create(
+        attendance=attendance,
+        student=student,
+        notification_type=notif_type,
+        target_date=attendance.date,
+        phone_number=student.phone_number,
         message=message,
         provider=(settings.SMS_PROVIDER or "console").lower(),
         status="PENDING",

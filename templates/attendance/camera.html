@@ -1,18 +1,22 @@
 {% extends "base.html" %}
-{% block title %}Live Recognition - FaceAttend AI{% endblock %}
+{% block title %}Live Bus Recognition - AI School Bus Students Monitoring System{% endblock %}
 {% block content %}
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
   <div>
-    <h3 class="fw-bold mb-1">Live Webcam Face Recognition</h3>
+    <h3 class="fw-bold mb-1">Live School Bus Recognition (Login / Logout)</h3>
     <p class="text-muted mb-0 small">
       Threshold: <strong>{{ cfg.face_match_threshold|floatformat:3 }}</strong> &bull;
       Temporal Confirmation: <strong>{{ cfg.temporal_consistency_frames }} consecutive frame(s)</strong> &bull;
+      Bus Login/Logout Gap: <strong>{{ cfg.bus_scan_gap_seconds }}s</strong> &bull;
       Active Enrolled Students: <strong>{{ enrolled_count }}</strong>
     </p>
   </div>
   <div class="d-flex gap-2">
     <a class="btn btn-outline-primary btn-sm" href="{% url 'register_student' %}"><i class="bi bi-person-plus me-1"></i>Add New Person</a>
+    <a class="btn btn-outline-dark btn-sm" href="{% url 'bus_trip_logs' %}"><i class="bi bi-bus-front me-1"></i>Bus Logs</a>
+    {% if request.user.is_superuser or request.user.is_staff %}
     <a class="btn btn-outline-secondary btn-sm" href="{% url 'system_settings' %}"><i class="bi bi-sliders me-1"></i>Settings</a>
+    {% endif %}
   </div>
 </div>
 
@@ -153,16 +157,36 @@
       ctx.fillStyle = "#ffffff";
       ctx.fillText(label, x + 6, Math.max(16, y - 8));
 
-      if (d.attendance_marked) {
+      if (d.bus_event === "LOGIN") {
+        markedToast.className = "alert alert-success mt-3 mb-0 py-2";
+        markedToast.textContent = `LOGIN (Boarded School Bus): ${d.student_name} (${d.student_id})`;
+        markedToast.classList.remove("d-none");
+      } else if (d.bus_event === "LOGOUT") {
+        markedToast.className = "alert alert-warning mt-3 mb-0 py-2";
+        markedToast.textContent = `LOGOUT (Dropped Off from Bus): ${d.student_name} (${d.student_id})`;
+        markedToast.classList.remove("d-none");
+      } else if (d.bus_event === "COOLDOWN") {
+        markedToast.className = "alert alert-info mt-3 mb-0 py-2";
+        markedToast.textContent = `${d.student_name} currently ${d.current_bus_status}. Wait ${d.wait_seconds}s before next scan (2-min gap).`;
+        markedToast.classList.remove("d-none");
+      } else if (d.attendance_marked) {
+        markedToast.className = "alert alert-success mt-3 mb-0 py-2";
         markedToast.textContent = `Attendance marked for ${d.student_name} (${d.student_id})!`;
         markedToast.classList.remove("d-none");
       }
 
       const badgeClass = d.status === "RECOGNIZED" ? "text-bg-success" : (d.status === "CONFIRMING" ? "text-bg-warning" : "text-bg-danger");
+      const busBadge = d.bus_event === "LOGIN"
+        ? '<span class="badge text-bg-success ms-1">LOGIN</span>'
+        : (d.bus_event === "LOGOUT"
+            ? '<span class="badge text-bg-warning text-dark ms-1">LOGOUT</span>'
+            : (d.bus_event === "COOLDOWN"
+                ? `<span class="badge text-bg-info ms-1">${d.current_bus_status} · Wait ${d.wait_seconds}s</span>`
+                : ''));
       return `
         <div class="border rounded p-2 mb-2 bg-light">
           <div class="d-flex justify-content-between align-items-center mb-1">
-            <strong>${d.student_name}</strong>
+            <strong>${d.student_name} ${busBadge}</strong>
             <span class="badge ${badgeClass}">${d.status}</span>
           </div>
           <div>ID: <code>${d.student_id}</code> &bull; Score: <strong>${d.similarity}</strong> (min ${d.threshold})</div>

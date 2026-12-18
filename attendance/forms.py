@@ -1,6 +1,8 @@
 from pathlib import Path
 from django import forms
 from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.contrib.auth.password_validation import validate_password
 from .models import Student, SystemSettings
 from .services.sms_service import normalize_phone_number
 
@@ -120,6 +122,7 @@ class SystemSettingsForm(forms.ModelForm):
             "face_match_threshold",
             "temporal_consistency_frames",
             "recognition_cooldown_seconds",
+            "bus_scan_gap_seconds",
             "min_image_side",
             "min_face_size",
             "min_blur_score",
@@ -150,3 +153,54 @@ class SystemSettingsForm(forms.ModelForm):
         if thresh is not None and not (0.05 <= thresh <= 0.99):
             self.add_error("face_match_threshold", "Threshold must be between 0.05 and 0.99.")
         return cleaned
+
+
+class TeacherRegistrationForm(forms.Form):
+    username = forms.CharField(
+        max_length=150,
+        widget=forms.TextInput(attrs={"class": "form-control", "placeholder": "e.g. teacher_anitha"}),
+    )
+    first_name = forms.CharField(
+        label="Teacher / Monitor Full Name",
+        max_length=150,
+        widget=forms.TextInput(attrs={"class": "form-control", "placeholder": "e.g. Anitha Sharma"}),
+    )
+    email = forms.EmailField(
+        widget=forms.EmailInput(attrs={"class": "form-control", "placeholder": "teacher@school.edu"}),
+    )
+    password = forms.CharField(
+        widget=forms.PasswordInput(attrs={"class": "form-control"}),
+    )
+    confirm_password = forms.CharField(
+        widget=forms.PasswordInput(attrs={"class": "form-control"}),
+    )
+
+    def clean_username(self):
+        uname = self.cleaned_data["username"].strip()
+        User = get_user_model()
+        if User.objects.filter(username__iexact=uname).exists():
+            raise forms.ValidationError("This username is already taken.")
+        return uname
+
+    def clean(self):
+        cleaned = super().clean()
+        p1 = cleaned.get("password")
+        p2 = cleaned.get("confirm_password")
+        if p1 and p2 and p1 != p2:
+            self.add_error("confirm_password", "Passwords do not match.")
+        if p1:
+            validate_password(p1)
+        return cleaned
+
+
+class AdminRegistrationForm(TeacherRegistrationForm):
+    first_name = forms.CharField(
+        label="Admin Full Name",
+        max_length=150,
+        widget=forms.TextInput(attrs={"class": "form-control", "placeholder": "e.g. Transport Admin"}),
+    )
+    admin_code = forms.CharField(
+        label="Admin Authorization Code",
+        required=False,
+        widget=forms.PasswordInput(attrs={"class": "form-control", "placeholder": "Required unless logged in as Admin"}),
+    )

@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#2563eb">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="FaceAttend">
-  <title>{% block title %}Face Attendance Monitor{% endblock %}</title>
+  <meta name="apple-mobile-web-app-title" content="AI School Bus">
+  <title>{% block title %}AI School Bus Students Monitoring System{% endblock %}</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" type="image/png" href="/static/icons/icon-192.png">
   <link rel="apple-touch-icon" href="/static/icons/icon-192.png">
@@ -26,21 +26,25 @@
   <!-- Desktop Sidebar -->
   <aside class="app-sidebar d-none d-lg-flex">
     <a class="sidebar-brand" href="{% url 'dashboard' %}">
-      <span class="sidebar-brand-icon"><i class="bi bi-person-bounding-box"></i></span>
-      <span>FaceAttend AI</span>
+      <span class="sidebar-brand-icon"><i class="bi bi-bus-front-fill"></i></span>
+      <span>AI School Bus</span>
     </a>
     <nav class="sidebar-nav flex-grow-1">
       <a class="sidebar-link {% if url_name == 'dashboard' %}active{% endif %}" href="{% url 'dashboard' %}"><i class="bi bi-speedometer2"></i> Overview</a>
       <a class="sidebar-link {% if url_name in 'student_list register_student edit_student student_samples' %}active{% endif %}" href="{% url 'student_list' %}"><i class="bi bi-people"></i> Students</a>
       <a class="sidebar-link {% if url_name == 'dataset_enrollment' %}active{% endif %}" href="{% url 'dataset_enrollment' %}"><i class="bi bi-folder-check"></i> Dataset Enrollment</a>
       <a class="sidebar-link {% if url_name == 'dataset_report' %}active{% endif %}" href="{% url 'dataset_report' %}"><i class="bi bi-file-earmark-bar-graph"></i> Dataset Report</a>
-      <a class="sidebar-link {% if url_name == 'camera' %}active{% endif %}" href="{% url 'camera' %}"><i class="bi bi-camera-video"></i> Live Recognition</a>
+      <a class="sidebar-link {% if url_name == 'camera' %}active{% endif %}" href="{% url 'camera' %}"><i class="bi bi-camera-video"></i> Live Bus Camera</a>
       <a class="sidebar-link {% if url_name == 'attendance_list' %}active{% endif %}" href="{% url 'attendance_list' %}"><i class="bi bi-calendar-check"></i> Attendance Records</a>
+      <a class="sidebar-link {% if url_name == 'bus_trip_logs' %}active{% endif %}" href="{% url 'bus_trip_logs' %}"><i class="bi bi-bus-front"></i> Bus Login/Logout Logs</a>
       <a class="sidebar-link {% if url_name == 'absent_students' %}active{% endif %}" href="{% url 'absent_students' %}"><i class="bi bi-person-x"></i> Absent Students</a>
       <a class="sidebar-link {% if url_name == 'attendance_reports' %}active{% endif %}" href="{% url 'attendance_reports' %}"><i class="bi bi-graph-up"></i> Reports</a>
       <a class="sidebar-link {% if url_name == 'email_logs' %}active{% endif %}" href="{% url 'email_logs' %}"><i class="bi bi-envelope-paper"></i> Email Logs</a>
       <a class="sidebar-link {% if url_name == 'sms_logs' %}active{% endif %}" href="{% url 'sms_logs' %}"><i class="bi bi-chat-dots"></i> SMS Logs</a>
+      {% if request.user.is_superuser or request.user.is_staff %}
+      <a class="sidebar-link {% if url_name == 'user_management' %}active{% endif %}" href="{% url 'user_management' %}"><i class="bi bi-person-gear"></i> User Accounts</a>
       <a class="sidebar-link {% if url_name == 'system_settings' %}active{% endif %}" href="{% url 'system_settings' %}"><i class="bi bi-sliders"></i> System Settings</a>
+      {% endif %}
     </nav>
     <div class="p-3 border-top border-secondary border-opacity-25 small text-secondary">
       <div>YuNet + SFace Engine</div>
@@ -51,7 +55,7 @@
   <!-- Mobile Offcanvas Sidebar -->
   <div class="offcanvas offcanvas-start bg-dark text-white" tabindex="-1" id="mobileSidebar">
     <div class="offcanvas-header border-bottom border-secondary">
-      <h5 class="offcanvas-title"><i class="bi bi-person-bounding-box me-2"></i>FaceAttend AI</h5>
+      <h5 class="offcanvas-title"><i class="bi bi-bus-front-fill me-2"></i>AI School Bus</h5>
       <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas"></button>
     </div>
     <div class="offcanvas-body p-2">
@@ -60,13 +64,17 @@
         <a class="sidebar-link {% if url_name in 'student_list register_student edit_student student_samples' %}active{% endif %}" href="{% url 'student_list' %}"><i class="bi bi-people"></i> Students</a>
         <a class="sidebar-link {% if url_name == 'dataset_enrollment' %}active{% endif %}" href="{% url 'dataset_enrollment' %}"><i class="bi bi-folder-check"></i> Dataset Enrollment</a>
         <a class="sidebar-link {% if url_name == 'dataset_report' %}active{% endif %}" href="{% url 'dataset_report' %}"><i class="bi bi-file-earmark-bar-graph"></i> Dataset Report</a>
-        <a class="sidebar-link {% if url_name == 'camera' %}active{% endif %}" href="{% url 'camera' %}"><i class="bi bi-camera-video"></i> Live Recognition</a>
+        <a class="sidebar-link {% if url_name == 'camera' %}active{% endif %}" href="{% url 'camera' %}"><i class="bi bi-camera-video"></i> Live Bus Camera</a>
         <a class="sidebar-link {% if url_name == 'attendance_list' %}active{% endif %}" href="{% url 'attendance_list' %}"><i class="bi bi-calendar-check"></i> Attendance Records</a>
+        <a class="sidebar-link {% if url_name == 'bus_trip_logs' %}active{% endif %}" href="{% url 'bus_trip_logs' %}"><i class="bi bi-bus-front"></i> Bus Login/Logout Logs</a>
         <a class="sidebar-link {% if url_name == 'absent_students' %}active{% endif %}" href="{% url 'absent_students' %}"><i class="bi bi-person-x"></i> Absent Students</a>
         <a class="sidebar-link {% if url_name == 'attendance_reports' %}active{% endif %}" href="{% url 'attendance_reports' %}"><i class="bi bi-graph-up"></i> Reports</a>
         <a class="sidebar-link {% if url_name == 'email_logs' %}active{% endif %}" href="{% url 'email_logs' %}"><i class="bi bi-envelope-paper"></i> Email Logs</a>
         <a class="sidebar-link {% if url_name == 'sms_logs' %}active{% endif %}" href="{% url 'sms_logs' %}"><i class="bi bi-chat-dots"></i> SMS Logs</a>
+        {% if request.user.is_superuser or request.user.is_staff %}
+        <a class="sidebar-link {% if url_name == 'user_management' %}active{% endif %}" href="{% url 'user_management' %}"><i class="bi bi-person-gear"></i> User Accounts</a>
         <a class="sidebar-link {% if url_name == 'system_settings' %}active{% endif %}" href="{% url 'system_settings' %}"><i class="bi bi-sliders"></i> System Settings</a>
+        {% endif %}
       </nav>
     </div>
   </div>
@@ -77,16 +85,23 @@
         <button class="btn btn-outline-secondary btn-sm d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileSidebar">
           <i class="bi bi-list fs-5"></i>
         </button>
-        <span class="fw-semibold d-none d-sm-inline text-secondary small">Student Attendance Monitoring System</span>
+        <span class="fw-semibold d-none d-sm-inline text-secondary small">AI School Bus Students Monitoring System</span>
       </div>
       <div class="d-flex align-items-center gap-2">
+        {% if request.user.is_superuser or request.user.is_staff %}
+          <span class="badge text-bg-dark d-none d-sm-inline">Admin</span>
+        {% else %}
+          <span class="badge text-bg-primary d-none d-sm-inline">Teacher / User</span>
+        {% endif %}
         <button type="button" id="pwa-install-btn" class="btn btn-sm btn-outline-primary d-none">
           <i class="bi bi-download me-1"></i>Install App
         </button>
         <a href="{% url 'camera' %}" class="btn btn-sm btn-success">
           <i class="bi bi-camera-video me-1"></i>Live Camera
         </a>
+        {% if request.user.is_superuser or request.user.is_staff %}
         <a href="/admin/" class="btn btn-sm btn-outline-dark d-none d-md-inline-flex">Admin</a>
+        {% endif %}
         <form method="post" action="{% url 'logout' %}" class="d-inline">
           {% csrf_token %}
           <button type="submit" class="btn btn-sm btn-outline-danger">

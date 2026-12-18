@@ -54,9 +54,17 @@ class FaceSample(models.Model):
 
 class Attendance(models.Model):
     STATUS_CHOICES = [("PRESENT", "Present")]
+    BUS_STATUS_CHOICES = [
+        ("LOGIN", "Logged In (On Bus)"),
+        ("LOGOUT", "Logged Out (Dropped Off)"),
+    ]
     student = models.ForeignKey(Student, on_delete=models.PROTECT, related_name="attendance_records")
     date = models.DateField(db_index=True)
     marked_at = models.DateTimeField(auto_now_add=True)
+    login_at = models.DateTimeField(null=True, blank=True)
+    logout_at = models.DateTimeField(null=True, blank=True)
+    bus_status = models.CharField(max_length=15, choices=BUS_STATUS_CHOICES, default="LOGIN")
+    trip_count = models.PositiveIntegerField(default=1)
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="PRESENT")
     confidence = models.FloatField(null=True, blank=True)
     email_sent = models.BooleanField(default=False)
@@ -69,7 +77,26 @@ class Attendance(models.Model):
         ordering = ["-marked_at"]
 
     def __str__(self):
-        return f"{self.student.student_id} - {self.date} - {self.status}"
+        return f"{self.student.student_id} - {self.date} - {self.status} ({self.bus_status})"
+
+
+class BusTripEvent(models.Model):
+    EVENT_CHOICES = [
+        ("LOGIN", "Bus Login (Boarded)"),
+        ("LOGOUT", "Bus Logout (Dropped Off)"),
+    ]
+    attendance = models.ForeignKey(Attendance, on_delete=models.CASCADE, related_name="bus_events")
+    student = models.ForeignKey(Student, on_delete=models.CASCADE, related_name="bus_events")
+    event_type = models.CharField(max_length=10, choices=EVENT_CHOICES)
+    event_date = models.DateField(db_index=True)
+    occurred_at = models.DateTimeField(db_index=True)
+    confidence = models.FloatField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-occurred_at", "-id"]
+
+    def __str__(self):
+        return f"{self.student.student_id} - {self.event_type} @ {self.occurred_at:%Y-%m-%d %H:%M:%S}"
 
 
 class EmailLog(models.Model):
@@ -81,6 +108,8 @@ class EmailLog(models.Model):
     TYPE_CHOICES = [
         ("PRESENT", "Present"),
         ("ABSENT", "Absent"),
+        ("BUS_LOGIN", "Bus Login"),
+        ("BUS_LOGOUT", "Bus Logout"),
         ("TEST", "Test"),
     ]
     attendance = models.ForeignKey(
@@ -119,6 +148,8 @@ class SmsLog(models.Model):
     TYPE_CHOICES = [
         ("PRESENT", "Present"),
         ("ABSENT", "Absent"),
+        ("BUS_LOGIN", "Bus Login"),
+        ("BUS_LOGOUT", "Bus Logout"),
         ("TEST", "Test"),
     ]
     attendance = models.ForeignKey(
@@ -239,6 +270,7 @@ class SystemSettings(models.Model):
     calibration_summary = models.JSONField(default=dict, blank=True)
     temporal_consistency_frames = models.PositiveIntegerField(default=settings.TEMPORAL_CONSISTENCY_FRAMES)
     recognition_cooldown_seconds = models.PositiveIntegerField(default=settings.RECOGNITION_COOLDOWN_SECONDS)
+    bus_scan_gap_seconds = models.PositiveIntegerField(default=settings.BUS_SCAN_GAP_SECONDS)
     min_image_side = models.PositiveIntegerField(default=settings.MIN_IMAGE_SIDE)
     min_face_size = models.PositiveIntegerField(default=settings.MIN_FACE_SIZE)
     min_blur_score = models.FloatField(default=settings.MIN_BLUR_SCORE)
@@ -261,6 +293,7 @@ class SystemSettings(models.Model):
                 "face_match_threshold": settings.FACE_MATCH_THRESHOLD,
                 "temporal_consistency_frames": settings.TEMPORAL_CONSISTENCY_FRAMES,
                 "recognition_cooldown_seconds": settings.RECOGNITION_COOLDOWN_SECONDS,
+                "bus_scan_gap_seconds": settings.BUS_SCAN_GAP_SECONDS,
                 "min_image_side": settings.MIN_IMAGE_SIDE,
                 "min_face_size": settings.MIN_FACE_SIZE,
                 "min_blur_score": settings.MIN_BLUR_SCORE,

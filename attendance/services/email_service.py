@@ -34,9 +34,10 @@ def build_attendance_email_content(attendance: Attendance) -> tuple[str, str]:
         f"Student ID: {student.student_id}\n"
         f"Attendance Date: {attendance.date.strftime('%d-%m-%Y')}\n"
         f"Attendance Time: {local_dt.strftime('%I:%M:%S %p')}\n"
-        f"Attendance Status: {attendance.status}\n\n"
+        f"Attendance Status: {attendance.status}\n"
+        "Bus Status: LOGIN (Boarded School Bus)\n\n"
         "Regards,\n"
-        "Face Recognition Attendance Monitoring System"
+        "AI School Bus Students Monitoring System"
     )
     return subject, body
 
@@ -45,14 +46,40 @@ def build_absent_email_content(student: Student, target_date: date) -> tuple[str
     subject = f"Attendance Alert: Marked Absent ({target_date.strftime('%d-%m-%Y')})"
     body = (
         f"Dear {student.full_name},\n\n"
-        "You have not been marked present for today's attendance session.\n\n"
+        "You have not been marked present for today's school bus session.\n\n"
         f"Student Name: {student.full_name}\n"
         f"Student ID: {student.student_id}\n"
         f"Date: {target_date.strftime('%d-%m-%Y')}\n"
         "Attendance Status: ABSENT\n\n"
-        "If this is an error, please contact your faculty or administrator.\n\n"
+        "If this is an error, please contact your school teacher or administrator.\n\n"
         "Regards,\n"
-        "Face Recognition Attendance Monitoring System"
+        "AI School Bus Students Monitoring System"
+    )
+    return subject, body
+
+
+def build_bus_event_email_content(attendance: Attendance, event_type: str, event_time=None) -> tuple[str, str]:
+    student = attendance.student
+    local_dt = timezone.localtime(event_time or timezone.now())
+    if event_type == "LOGOUT":
+        subject = "School Bus Logout Alert: Student Dropped Off"
+        action_line = "has exited / logged out from the school bus."
+        status_label = "LOGOUT (Dropped Off)"
+    else:
+        subject = "School Bus Login Alert: Student Boarded"
+        action_line = "has boarded / logged in to the school bus."
+        status_label = "LOGIN (Boarded School Bus)"
+    body = (
+        f"Dear {student.full_name},\n\n"
+        f"Student {student.full_name} {action_line}\n\n"
+        f"Student Name: {student.full_name}\n"
+        f"Student ID: {student.student_id}\n"
+        f"Date: {attendance.date.strftime('%d-%m-%Y')}\n"
+        f"Time: {local_dt.strftime('%I:%M:%S %p')}\n"
+        f"Bus Status: {status_label}\n"
+        f"Trip Count Today: {attendance.trip_count}\n\n"
+        "Regards,\n"
+        "AI School Bus Students Monitoring System"
     )
     return subject, body
 
@@ -141,12 +168,32 @@ def send_absent_email_notification(student: Student, target_date: date | None = 
     return _dispatch_email_log(email_log)
 
 
+def send_bus_event_email_notification(
+    attendance: Attendance,
+    event_type: str,
+    event_time=None,
+) -> EmailLog:
+    notif_type = "BUS_LOGOUT" if event_type == "LOGOUT" else "BUS_LOGIN"
+    subject, body = build_bus_event_email_content(attendance, event_type, event_time=event_time)
+    email_log = EmailLog.objects.create(
+        attendance=attendance,
+        student=attendance.student,
+        notification_type=notif_type,
+        target_date=attendance.date,
+        recipient_email=attendance.student.email,
+        subject=subject,
+        body=body,
+        status="PENDING",
+    )
+    return _dispatch_email_log(email_log)
+
+
 def send_test_email(recipient_email: str) -> tuple[bool, str]:
     if is_using_smtp_backend() and not is_smtp_configured():
         return False, "Gmail SMTP credentials are not configured in .env / environment variables."
     try:
         sent = send_mail(
-            subject="FaceAttend AI - SMTP Test Email",
+            subject="AI School Bus Students Monitoring System - SMTP Test Email",
             message="Your Gmail SMTP notification configuration is working properly.",
             from_email=settings.DEFAULT_FROM_EMAIL,
             recipient_list=[recipient_email],

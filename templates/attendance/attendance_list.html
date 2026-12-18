@@ -43,7 +43,10 @@
           <th>Student ID</th>
           <th>Email</th>
           <th>Date</th>
-          <th>Time</th>
+          <th>Bus Status</th>
+          <th>Login Time</th>
+          <th>Logout Time</th>
+          <th>Trips</th>
           <th>Confidence</th>
           <th>Status</th>
           <th>Email</th>
@@ -58,7 +61,16 @@
           <td>{{ row.student.student_id }}</td>
           <td>{{ row.student.email }}</td>
           <td>{{ row.date }}</td>
-          <td>{{ row.marked_at|date:"H:i:s" }}</td>
+          <td>
+            {% if row.bus_status == "LOGIN" %}
+              <span class="badge text-bg-success">LOGIN (On Bus)</span>
+            {% else %}
+              <span class="badge text-bg-warning text-dark">LOGOUT (Dropped)</span>
+            {% endif %}
+          </td>
+          <td>{{ row.login_at|default:row.marked_at|date:"H:i:s" }}</td>
+          <td>{% if row.logout_at %}{{ row.logout_at|date:"H:i:s" }}{% else %}-{% endif %}</td>
+          <td>{{ row.trip_count }}</td>
           <td>{% if row.confidence %}{{ row.confidence|floatformat:3 }}{% else %}-{% endif %}</td>
           <td><span class="badge text-bg-success">{{ row.status }}</span></td>
           <td>
@@ -95,7 +107,7 @@
           </td>
         </tr>
         {% empty %}
-        <tr><td colspan="10" class="text-center text-muted py-4">No attendance records found.</td></tr>
+        <tr><td colspan="13" class="text-center text-muted py-4">No attendance records found.</td></tr>
         {% endfor %}
       </tbody>
     </table>

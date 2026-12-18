@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}User Accounts - AI School Bus Students Monitoring System{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+  <div>
+    <h4 class="fw-bold mb-0">Teacher &amp; Admin Accounts</h4>
+    <small class="text-muted">Manage school teacher access and admin accounts (Teachers can update datasets &amp; mark bus attendance, but cannot access Admin settings).</small>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{% url 'user_register' %}" class="btn btn-sm btn-outline-primary"><i class="bi bi-person-plus me-1"></i>New Teacher Account</a>
+    <a href="{% url 'admin_register' %}" class="btn btn-sm btn-dark"><i class="bi bi-shield-plus me-1"></i>New Admin Account</a>
+  </div>
+</div>
+
+<div class="card p-3">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Username</th>
+          <th>Name</th>
+          <th>Email</th>
+          <th>Role</th>
+          <th>Status</th>
+          <th class="text-end">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in users %}
+        <tr>
+          <td class="fw-semibold">{{ u.username }}</td>
+          <td>{{ u.first_name|default:"-" }}</td>
+          <td class="small">{{ u.email|default:"-" }}</td>
+          <td>
+            {% if u.is_superuser or u.is_staff %}
+              <span class="badge text-bg-dark">Admin</span>
+            {% else %}
+              <span class="badge text-bg-primary">Teacher / User</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if u.is_active %}
+              <span class="badge text-bg-success">Active</span>
+            {% else %}
+              <span class="badge text-bg-secondary">Inactive</span>
+            {% endif %}
+          </td>
+          <td class="text-end">
+            {% if u.pk != request.user.pk %}
+            <form method="post" action="{% url 'delete_user_account' u.pk %}" onsubmit="return confirm('Delete account {{ u.username }}?');" class="d-inline">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i> Delete</button>
+            </form>
+            {% else %}
+              <span class="text-muted small">Current Session</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

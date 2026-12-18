@@ -1,13 +1,13 @@
 {% extends "base.html" %}
-{% block title %}Dashboard Overview - FaceAttend AI{% endblock %}
+{% block title %}Dashboard Overview - AI School Bus Students Monitoring System{% endblock %}
 {% block extra_head %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 {% endblock %}
 {% block content %}
 <div class="hero-banner mb-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
   <div>
-    <h3 class="fw-bold mb-1">Welcome to FaceAttend AI</h3>
-    <p class="mb-0 text-white-50">Real-time YuNet + SFace recognition, automatic daily attendance, and email alerts.</p>
+    <h3 class="fw-bold mb-1">AI School Bus Students Monitoring System</h3>
+    <p class="mb-0 text-white-50">Real-time YuNet + SFace bus boarding (LOGIN) &amp; drop-off (LOGOUT) monitoring with 2-minute re-login gap, email &amp; SMS alerts.</p>
   </div>
   <div class="d-flex flex-wrap gap-2">
     <a class="btn btn-light fw-semibold" href="{% url 'register_student' %}">
@@ -67,7 +67,7 @@
         </div>
         <div class="kpi-icon bg-success bg-opacity-10 text-success"><i class="bi bi-check-circle-fill"></i></div>
       </div>
-      <div class="small text-muted mt-2">Marked uniquely today</div>
+      <div class="small text-muted mt-2">On Bus: <strong>{{ on_bus_count }}</strong> &middot; Dropped: <strong>{{ dropped_off_count }}</strong></div>
     </div>
   </div>
   <div class="col-6 col-md-4 col-xl-2">
@@ -206,6 +206,7 @@
           <th>Student</th>
           <th>ID</th>
           <th>Date</th>
+          <th>Bus Status</th>
           <th>Time</th>
           <th>Confidence</th>
           <th>Status</th>
@@ -219,6 +220,13 @@
           <td class="fw-semibold">{{ row.student.full_name }}</td>
           <td><code>{{ row.student.student_id }}</code></td>
           <td>{{ row.date }}</td>
+          <td>
+            {% if row.bus_status == "LOGIN" %}
+              <span class="badge text-bg-success">LOGIN (On Bus)</span>
+            {% else %}
+              <span class="badge text-bg-warning text-dark">LOGOUT (Dropped)</span>
+            {% endif %}
+          </td>
           <td>{{ row.marked_at|date:"H:i:s" }}</td>
           <td>{% if row.confidence %}{{ row.confidence|floatformat:3 }}{% else %}-{% endif %}</td>
           <td><span class="badge text-bg-success">{{ row.status }}</span></td>
@@ -240,7 +248,7 @@
           </td>
         </tr>
         {% empty %}
-        <tr><td colspan="8" class="text-center text-muted py-4">No attendance records yet.</td></tr>
+        <tr><td colspan="9" class="text-center text-muted py-4">No attendance records yet.</td></tr>
         {% endfor %}
       </tbody>
     </table>

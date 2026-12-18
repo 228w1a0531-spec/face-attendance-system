@@ -1,6 +1,7 @@
 from django.contrib import admin
 from .models import (
     Attendance,
+    BusTripEvent,
     DatasetImageResult,
     DatasetProcessingRun,
     EmailLog,
@@ -27,9 +28,16 @@ class FaceSampleAdmin(admin.ModelAdmin):
 
 @admin.register(Attendance)
 class AttendanceAdmin(admin.ModelAdmin):
-    list_display = ("student", "date", "marked_at", "status", "confidence", "email_sent")
+    list_display = ("student", "date", "marked_at", "login_at", "logout_at", "bus_status", "trip_count", "status", "confidence", "email_sent")
     search_fields = ("student__student_id", "student__full_name")
-    list_filter = ("date", "status", "email_sent")
+    list_filter = ("date", "status", "bus_status", "email_sent")
+
+
+@admin.register(BusTripEvent)
+class BusTripEventAdmin(admin.ModelAdmin):
+    list_display = ("student", "event_type", "event_date", "occurred_at", "confidence")
+    search_fields = ("student__student_id", "student__full_name")
+    list_filter = ("event_type", "event_date")
 
 
 @admin.register(EmailLog)

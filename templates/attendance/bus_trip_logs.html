@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}Bus Trip Logs - AI School Bus Students Monitoring System{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+  <div>
+    <h4 class="fw-bold mb-0">School Bus Boarding (LOGIN) &amp; Drop-off (LOGOUT) Logs</h4>
+    <small class="text-muted">Minimum gap between consecutive LOGIN/LOGOUT transitions: <strong>{{ gap_seconds }} seconds</strong> (2 minutes default).</small>
+  </div>
+  <a href="{% url 'camera' %}" class="btn btn-sm btn-success"><i class="bi bi-camera-video me-1"></i>Live Bus Camera</a>
+</div>
+
+<div class="card p-3 mb-3">
+  <form method="get" class="row g-2 align-items-end">
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold mb-1">Date</label>
+      <input type="date" name="date" value="{{ selected_date }}" class="form-control">
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold mb-1">Event Type</label>
+      <select name="event" class="form-select">
+        <option value="all" {% if event_filter == "ALL" %}selected{% endif %}>All Events</option>
+        <option value="LOGIN" {% if event_filter == "LOGIN" %}selected{% endif %}>LOGIN (Boarded Bus)</option>
+        <option value="LOGOUT" {% if event_filter == "LOGOUT" %}selected{% endif %}>LOGOUT (Dropped Off)</option>
+      </select>
+    </div>
+    <div class="col-md-4">
+      <label class="form-label small fw-semibold mb-1">Search Student</label>
+      <input type="text" name="q" value="{{ query }}" class="form-control" placeholder="Student name or ID">
+    </div>
+    <div class="col-md-2 d-flex gap-2">
+      <button type="submit" class="btn btn-primary w-100">Filter</button>
+      <a href="{% url 'bus_trip_logs' %}" class="btn btn-outline-secondary">Reset</a>
+    </div>
+  </form>
+</div>
+
+<div class="card p-3">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Date</th>
+          <th>Time</th>
+          <th>Student</th>
+          <th>Student ID</th>
+          <th>Event</th>
+          <th>Confidence</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for ev in page_obj %}
+        <tr>
+          <td>{{ ev.event_date }}</td>
+          <td class="fw-semibold">{{ ev.occurred_at|date:"H:i:s" }}</td>
+          <td>{{ ev.student.full_name }}</td>
+          <td><code>{{ ev.student.student_id }}</code></td>
+          <td>
+            {% if ev.event_type == "LOGIN" %}
+              <span class="badge text-bg-success"><i class="bi bi-box-arrow-in-right me-1"></i>LOGIN (Boarded)</span>
+            {% else %}
+              <span class="badge text-bg-warning text-dark"><i class="bi bi-box-arrow-right me-1"></i>LOGOUT (Dropped Off)</span>
+            {% endif %}
+          </td>
+          <td>{% if ev.confidence %}{{ ev.confidence|floatformat:3 }}{% else %}-{% endif %}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="text-center text-muted py-4">No school bus boarding/drop-off events recorded yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if page_obj.has_other_pages %}
+  <nav class="mt-3">
+    <ul class="pagination pagination-sm justify-content-end mb-0">
+      {% if page_obj.has_previous %}
+      <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}&date={{ selected_date }}&event={{ event_filter }}&q={{ query|urlencode }}">Previous</a></li>
+      {% endif %}
+      <li class="page-item disabled"><span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span></li>
+      {% if page_obj.has_next %}
+      <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}&date={{ selected_date }}&event={{ event_filter }}&q={{ query|urlencode }}">Next</a></li>
+      {% endif %}
+    </ul>
+  </nav>
+  {% endif %}
+</div>
+{% endblock %}

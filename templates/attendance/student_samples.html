@@ -47,10 +47,12 @@
         <div class="text-muted">Blur: {{ sample.blur_score|floatformat:1 }} | Bright: {{ sample.brightness|floatformat:1 }}</div>
         <div class="text-muted">Face: {{ sample.face_width }}x{{ sample.face_height }}</div>
       </div>
+      {% if request.user.is_superuser or request.user.is_staff %}
       <form method="post" action="{% url 'delete_face_sample' student.pk sample.pk %}" class="mt-2">
         {% csrf_token %}
         <button type="submit" class="btn btn-sm btn-outline-danger w-100">Remove Sample</button>
       </form>
+      {% endif %}
     </div>
   </div>
   {% empty %}

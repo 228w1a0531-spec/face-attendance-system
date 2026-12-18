@@ -6,7 +6,7 @@ import time
 import numpy as np
 from django.utils import timezone
 from attendance.models import Student, SystemSettings, UnknownDetectionLog
-from attendance.services.attendance_service import mark_attendance
+from attendance.services.attendance_service import record_bus_attendance
 from attendance.services.face_detection import get_face_detector
 from attendance.services.face_recognition import get_face_recognizer
 
@@ -24,6 +24,9 @@ class FaceRecognitionResult:
     attendance_marked: bool = False
     consecutive_hits: int = 0
     required_hits: int = 3
+    bus_event: str = ""
+    current_bus_status: str = ""
+    wait_seconds: int = 0
 
 
 class TemporalConsistencyTracker:
@@ -133,10 +136,17 @@ class LiveRecognitionService:
                 if best_student is not None and best_score >= threshold:
                     confirmed, hits = self._tracker.observe(best_student.pk, now=now)
                     marked = False
+                    bus_event = ""
+                    current_bus_status = ""
+                    wait_seconds = 0
                     if confirmed:
                         status = "RECOGNIZED"
                         if persist and (now - self._last_attendance_attempt.get(best_student.pk, 0.0)) >= cooldown:
-                            _, marked = mark_attendance(best_student, confidence=best_score)
+                            outcome = record_bus_attendance(best_student, confidence=best_score)
+                            marked = outcome.created
+                            bus_event = outcome.bus_event
+                            current_bus_status = outcome.current_bus_status
+                            wait_seconds = outcome.wait_seconds
                             self._last_attendance_attempt[best_student.pk] = now
                     else:
                         status = "CONFIRMING"
@@ -152,6 +162,9 @@ class LiveRecognitionService:
                             attendance_marked=marked,
                             consecutive_hits=hits,
                             required_hits=self._tracker.required_frames,
+                            bus_event=bus_event,
+                            current_bus_status=current_bus_status,
+                            wait_seconds=wait_seconds,
                         )
                     )
                 else:
@@ -188,6 +201,9 @@ class LiveRecognitionService:
                         "attendance_marked": r.attendance_marked,
                         "consecutive_hits": r.consecutive_hits,
                         "required_hits": r.required_hits,
+                        "bus_event": r.bus_event,
+                        "current_bus_status": r.current_bus_status,
+                        "wait_seconds": r.wait_seconds,
                     }
                     for r in results
                 ],

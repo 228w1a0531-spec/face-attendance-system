@@ -1,7 +1,9 @@
 import base64
 import csv
 from datetime import date, timedelta
+from functools import wraps
 import hashlib
+import hmac
 import json
 import logging
 from pathlib import Path
@@ -10,12 +12,13 @@ import cv2
 import numpy as np
 from django.conf import settings
 from django.contrib import messages
+from django.contrib.auth import authenticate, get_user_model, login
 from django.contrib.auth.decorators import login_required
 from django.core.files.base import ContentFile
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Count, Max, ProtectedError, Q
-from django.http import FileResponse, HttpResponse, JsonResponse, StreamingHttpResponse
+from django.http import FileResponse, HttpResponse, HttpResponseForbidden, JsonResponse, StreamingHttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
@@ -23,12 +26,15 @@ from django.views.decorators.http import require_POST
 
 from .forms import (
     AddFaceSamplesForm,
+    AdminRegistrationForm,
     StudentEditForm,
     StudentRegistrationForm,
     SystemSettingsForm,
+    TeacherRegistrationForm,
 )
 from .models import (
     Attendance,
+    BusTripEvent,
     DatasetProcessingRun,
     EmailLog,
     FaceSample,
@@ -69,11 +75,26 @@ logger = logging.getLogger("attendance")
 _camera_lock = threading.Lock()
 
 
+def is_admin_user(user) -> bool:
+    return bool(user and user.is_authenticated and (user.is_superuser or user.is_staff))
+
+
+def admin_required(view_func):
+    @login_required
+    @wraps(view_func)
+    def _wrapped(request, *args, **kwargs):
+        if not is_admin_user(request.user):
+            return HttpResponseForbidden("Admin permission required. Teacher/User accounts cannot access this resource.")
+        return view_func(request, *args, **kwargs)
+
+    return _wrapped
+
+
 def pwa_manifest(request):
     manifest = {
-        "name": "Face Attendance Monitor",
-        "short_name": "FaceAttend",
-        "description": "AI-powered YuNet & SFace student attendance monitoring system.",
+        "name": "AI School Bus Students Monitoring System",
+        "short_name": "AI School Bus",
+        "description": "AI School Bus Students Monitoring System with YuNet & SFace boarding/alighting attendance.",
         "start_url": "/",
         "scope": "/",
         "display": "standalone",
@@ -239,6 +260,8 @@ def dashboard(request):
         "registered_faces_count": FaceSample.objects.count(),
         "enrolled_students_count": active_students.exclude(embedding__isnull=True).count(),
         "today_count": len(present_ids),
+        "on_bus_count": Attendance.objects.filter(date=today, bus_status="LOGIN").count(),
+        "dropped_off_count": Attendance.objects.filter(date=today, bus_status="LOGOUT").count(),
         "present_students": present_students[:12],
         "absent_count": absent_students.count(),
         "absent_students": absent_students[:12],
@@ -250,7 +273,9 @@ def dashboard(request):
         "sms_provider": settings.SMS_PROVIDER,
         "sms_configured": is_sms_provider_configured(),
         "today_iso": today.isoformat(),
+        "is_admin": is_admin_user(request.user),
         "recent": Attendance.objects.select_related("student")[:8],
+        "recent_bus_events": BusTripEvent.objects.select_related("student")[:10],
         "latest_run": DatasetProcessingRun.objects.first(),
         "models_status": _models_status(),
         "db_is_ephemeral": getattr(settings, "DB_IS_EPHEMERAL", False),
@@ -396,7 +421,7 @@ def student_samples(request, pk: int):
     )
 
 
-@login_required
+@admin_required
 @require_POST
 def delete_face_sample(request, pk: int, sample_id: int):
     student = get_object_or_404(Student, pk=pk)
@@ -410,7 +435,7 @@ def delete_face_sample(request, pk: int, sample_id: int):
     return redirect("student_samples", pk=student.pk)
 
 
-@login_required
+@admin_required
 @require_POST
 def delete_student_biometrics(request, pk: int):
     student = get_object_or_404(Student, pk=pk)
@@ -431,7 +456,7 @@ def delete_student_biometrics(request, pk: int):
     return redirect("student_list")
 
 
-@login_required
+@admin_required
 @require_POST
 def toggle_student_active(request, pk: int):
     student = get_object_or_404(Student, pk=pk)
@@ -443,7 +468,7 @@ def toggle_student_active(request, pk: int):
     return redirect("student_list")
 
 
-@login_required
+@admin_required
 @require_POST
 def delete_student(request, pk: int):
     student = get_object_or_404(Student, pk=pk)
@@ -664,6 +689,9 @@ def recognize_frame_api(request):
                     "attendance_marked": det.attendance_marked,
                     "consecutive_hits": det.consecutive_hits,
                     "required_hits": det.required_hits,
+                    "bus_event": det.bus_event,
+                    "current_bus_status": det.current_bus_status,
+                    "wait_seconds": det.wait_seconds,
                 }
                 for det in detections
             ],
@@ -867,14 +895,18 @@ def attendance_report_csv(request):
     response = HttpResponse(content_type="text/csv")
     response["Content-Disposition"] = 'attachment; filename="attendance_report.csv"'
     writer = csv.writer(response)
-    writer.writerow(["Date", "Student ID", "Student Name", "Email", "Time", "Status", "Confidence", "Email Sent"])
+    writer.writerow(["Date", "Student ID", "Student Name", "Email", "Bus Status", "Login Time", "Logout Time", "Trips", "Status", "Confidence", "Email Sent"])
     for rec in qs:
+        login_dt = rec.login_at or rec.marked_at
         writer.writerow([
             rec.date.isoformat(),
             rec.student.student_id,
             rec.student.full_name,
             rec.student.email,
-            timezone.localtime(rec.marked_at).strftime("%H:%M:%S"),
+            rec.bus_status,
+            timezone.localtime(login_dt).strftime("%H:%M:%S") if login_dt else "",
+            timezone.localtime(rec.logout_at).strftime("%H:%M:%S") if rec.logout_at else "",
+            rec.trip_count,
             rec.status,
             f"{rec.confidence:.4f}" if rec.confidence is not None else "",
             "Yes" if rec.email_sent else "No",
@@ -1130,7 +1162,7 @@ def retry_sms_view(request, pk: int):
     return redirect("sms_logs")
 
 
-@login_required
+@admin_required
 def system_settings_view(request):
     cfg = SystemSettings.get_solo()
     if request.method == "POST":
@@ -1153,6 +1185,7 @@ def system_settings_view(request):
             "db_is_ephemeral": getattr(settings, "DB_IS_EPHEMERAL", False),
             "db_backend_label": getattr(settings, "DB_BACKEND_LABEL", "SQLite"),
             "session_engine": getattr(settings, "SESSION_ENGINE", ""),
+            "admin_code_configured": bool(getattr(settings, "ADMIN_REGISTRATION_CODE", "")),
             "smtp_info": {
                 "backend": settings.EMAIL_BACKEND,
                 "host": settings.EMAIL_HOST,
@@ -1171,7 +1204,7 @@ def system_settings_view(request):
     )
 
 
-@login_required
+@admin_required
 @require_POST
 def test_email_view(request):
     recipient = request.POST.get("test_email", "").strip()
@@ -1184,3 +1217,159 @@ def test_email_view(request):
     else:
         messages.error(request, f"Test email failed: {detail}")
     return redirect("system_settings")
+
+
+def role_login_view(request, default_role: str = "user"):
+    if request.user.is_authenticated:
+        return redirect("dashboard")
+
+    active_role = request.POST.get("login_role") or request.GET.get("role") or default_role
+    if active_role not in {"user", "admin"}:
+        active_role = "user"
+    error_message = ""
+    next_url = request.POST.get("next") or request.GET.get("next") or ""
+
+    if request.method == "POST":
+        username = request.POST.get("username", "").strip()
+        password = request.POST.get("password", "")
+        user = authenticate(request, username=username, password=password)
+        if user is None:
+            error_message = "Invalid username or password."
+        elif not user.is_active:
+            error_message = "This account is inactive."
+        elif active_role == "admin" and not is_admin_user(user):
+            error_message = "This account is a Teacher/User account. Please sign in via Teacher / User Login."
+        elif active_role == "user" and is_admin_user(user):
+            error_message = "This is an Admin account. Please sign in via Admin Login."
+        else:
+            login(request, user)
+            return redirect(next_url or "dashboard")
+
+    return render(
+        request,
+        "attendance/login.html",
+        {
+            "active_role": active_role,
+            "error_message": error_message,
+            "next": next_url,
+        },
+    )
+
+
+def user_register_view(request):
+    if request.method == "POST":
+        form = TeacherRegistrationForm(request.POST)
+        if form.is_valid():
+            User = get_user_model()
+            User.objects.create_user(
+                username=form.cleaned_data["username"],
+                first_name=form.cleaned_data["first_name"],
+                email=form.cleaned_data["email"],
+                password=form.cleaned_data["password"],
+                is_staff=False,
+                is_superuser=False,
+            )
+            messages.success(request, "Teacher / User account registered! Please sign in via Teacher Login.")
+            return redirect("user_login")
+    else:
+        form = TeacherRegistrationForm()
+    return render(request, "attendance/register_user.html", {"form": form})
+
+
+def admin_register_view(request):
+    User = get_user_model()
+    admin_exists = User.objects.filter(Q(is_superuser=True) | Q(is_staff=True)).exists()
+    configured_code = getattr(settings, "ADMIN_REGISTRATION_CODE", "")
+    viewer_is_admin = is_admin_user(request.user)
+    registration_open = viewer_is_admin or (not admin_exists) or bool(configured_code)
+
+    if request.method == "POST":
+        form = AdminRegistrationForm(request.POST)
+        if not registration_open:
+            form.add_error(
+                None,
+                "Admin registration is restricted. Sign in as an existing Admin or configure ADMIN_REGISTRATION_CODE in .env.",
+            )
+        elif form.is_valid():
+            provided_code = form.cleaned_data.get("admin_code", "").strip()
+            if not viewer_is_admin and admin_exists:
+                if not configured_code or not hmac.compare_digest(provided_code, configured_code):
+                    form.add_error("admin_code", "Invalid Admin Authorization Code.")
+            if not form.errors:
+                User.objects.create_superuser(
+                    username=form.cleaned_data["username"],
+                    first_name=form.cleaned_data["first_name"],
+                    email=form.cleaned_data["email"],
+                    password=form.cleaned_data["password"],
+                )
+                messages.success(request, "Admin account registered successfully.")
+                return redirect("user_management" if viewer_is_admin else "admin_login")
+    else:
+        form = AdminRegistrationForm()
+
+    return render(
+        request,
+        "attendance/register_admin.html",
+        {
+            "form": form,
+            "viewer_is_admin": viewer_is_admin,
+            "admin_exists": admin_exists,
+            "code_required": (not viewer_is_admin and admin_exists),
+            "registration_open": registration_open,
+        },
+    )
+
+
+@admin_required
+def user_management_view(request):
+    User = get_user_model()
+    users = User.objects.all().order_by("-is_superuser", "-is_staff", "username")
+    return render(request, "attendance/user_management.html", {"users": users})
+
+
+@admin_required
+@require_POST
+def delete_user_account(request, pk: int):
+    User = get_user_model()
+    target = get_object_or_404(User, pk=pk)
+    if target.pk == request.user.pk:
+        messages.error(request, "You cannot delete your own active session account.")
+        return redirect("user_management")
+    if target.is_superuser and User.objects.filter(is_superuser=True).count() <= 1:
+        messages.error(request, "Cannot delete the last remaining Admin account.")
+        return redirect("user_management")
+    uname = target.username
+    target.delete()
+    messages.info(request, f"Deleted account '{uname}'.")
+    return redirect("user_management")
+
+
+@login_required
+def bus_trip_logs(request):
+    date_str = request.GET.get("date", "").strip()
+    event_filter = request.GET.get("event", "all").upper()
+    query = request.GET.get("q", "").strip()
+
+    qs = BusTripEvent.objects.select_related("student", "attendance").order_by("-occurred_at", "-id")
+    if date_str:
+        qs = qs.filter(event_date=date_str)
+    if event_filter in {"LOGIN", "LOGOUT"}:
+        qs = qs.filter(event_type=event_filter)
+    if query:
+        qs = qs.filter(
+            Q(student__student_id__icontains=query)
+            | Q(student__full_name__icontains=query)
+        )
+
+    page_obj = Paginator(qs, 25).get_page(request.GET.get("page"))
+    return render(
+        request,
+        "attendance/bus_trip_logs.html",
+        {
+            "page_obj": page_obj,
+            "selected_date": date_str,
+            "event_filter": event_filter,
+            "query": query,
+            "gap_seconds": SystemSettings.get_solo().bus_scan_gap_seconds,
+        },
+    )

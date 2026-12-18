@@ -12,6 +12,7 @@ from django.utils import timezone
 
 from attendance.models import (
     Attendance,
+    BusTripEvent,
     DatasetImageResult,
     DatasetProcessingRun,
     EmailLog,
@@ -21,7 +22,7 @@ from attendance.models import (
     SystemSettings,
     UnknownDetectionLog,
 )
-from attendance.services.attendance_service import mark_attendance
+from attendance.services.attendance_service import mark_attendance, record_bus_attendance
 from attendance.services.dataset_processor import DatasetProcessor, import_mapped_students
 from attendance.services.embedding_service import (
     aggregate_embeddings,
@@ -348,7 +349,7 @@ class RecognitionAttendanceAndEmailTests(TestCase):
 class DashboardSecurityAndBiometricDeletionTests(TestCase):
     def setUp(self):
         User = get_user_model()
-        self.user = User.objects.create_user(username="admin", password="StrongPassword123!")
+        self.user = User.objects.create_superuser(username="admin", email="admin@school.edu", password="StrongPassword123!")
         self.student = Student.objects.create(
             student_id="2002",
             full_name="ravi",
@@ -691,6 +692,172 @@ class AbsentNotificationAndSmsTests(TestCase):
         sms_logs_page = self.client.get(reverse("sms_logs"))
         self.assertEqual(sms_logs_page.status_code, 200)
         self.assertContains(sms_logs_page, "Absent Student")
+
+
+class SchoolBusLoginLogoutAndRolePermissionsTests(TestCase):
+    def setUp(self):
+        cfg = SystemSettings.get_solo()
+        cfg.bus_scan_gap_seconds = 120
+        cfg.temporal_consistency_frames = 1
+        cfg.face_match_threshold = 0.50
+        cfg.save()
+        self.student = Student.objects.create(
+            student_id="2201",
+            full_name="Bus Student",
+            email="bus2201@gmail.com",
+            phone_number="+919888777666",
+            embedding=([1.0] + [0.0] * 127),
+            valid_sample_count=1,
+            is_active=True,
+        )
+
+    def test_bus_login_logout_and_two_minute_gap(self):
+        from datetime import timedelta
+
+        t0 = timezone.now() - timedelta(minutes=10)
+        with override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend"):
+            # 1) First scan -> LOGIN (boarded bus)
+            o1 = record_bus_attendance(self.student, confidence=0.85, now=t0)
+            self.assertEqual(o1.bus_event, "LOGIN")
+            self.assertEqual(o1.current_bus_status, "LOGIN")
+            self.assertTrue(o1.created)
+            self.assertEqual(o1.trip_count, 1)
+
+            # 2) Scan after 30s -> COOLDOWN (< 120s gap)
+            o2 = record_bus_attendance(self.student, confidence=0.86, now=t0 + timedelta(seconds=30))
+            self.assertEqual(o2.bus_event, "COOLDOWN")
+            self.assertEqual(o2.current_bus_status, "LOGIN")
+            self.assertFalse(o2.created)
+            self.assertEqual(o2.wait_seconds, 90)
+            self.assertEqual(BusTripEvent.objects.filter(student=self.student).count(), 1)
+
+            # 3) Scan after 130s -> LOGOUT (exited bus)
+            o3 = record_bus_attendance(self.student, confidence=0.87, now=t0 + timedelta(seconds=130))
+            self.assertEqual(o3.bus_event, "LOGOUT")
+            self.assertEqual(o3.current_bus_status, "LOGOUT")
+            self.assertTrue(o3.created)
+            self.assertTrue(EmailLog.objects.filter(student=self.student, notification_type="BUS_LOGOUT", status="SENT").exists())
+
+            # 4) Re-scan only 50s after LOGOUT -> COOLDOWN (< 2-min gap before re-login)
+            o4 = record_bus_attendance(self.student, confidence=0.88, now=t0 + timedelta(seconds=180))
+            self.assertEqual(o4.bus_event, "COOLDOWN")
+            self.assertEqual(o4.current_bus_status, "LOGOUT")
+            self.assertFalse(o4.created)
+            self.assertEqual(o4.wait_seconds, 70)
+
+            # 5) Re-scan 130s after LOGOUT -> LOGIN (trip 2)
+            o5 = record_bus_attendance(self.student, confidence=0.89, now=t0 + timedelta(seconds=260))
+            self.assertEqual(o5.bus_event, "LOGIN")
+            self.assertEqual(o5.current_bus_status, "LOGIN")
+            self.assertTrue(o5.created)
+            self.assertEqual(o5.trip_count, 2)
+            self.assertEqual(BusTripEvent.objects.filter(student=self.student).count(), 3)
+            self.assertTrue(EmailLog.objects.filter(student=self.student, notification_type="BUS_LOGIN", status="SENT").exists())
+
+    def test_separate_teacher_and_admin_registration_login_and_permissions(self):
+        User = get_user_model()
+        # Bootstrap admin exists
+        existing_admin = User.objects.create_superuser("chiefadmin", "chief@school.edu", "StrongAdminPass123!")
+
+        # 1) Register a Teacher / User via /user-register/
+        reg_resp = self.client.post(
+            reverse("user_register"),
+            {
+                "username": "teacher_sita",
+                "first_name": "Sita Devi",
+                "email": "sita@school.edu",
+                "password": "TeacherStrongPass123!",
+                "confirm_password": "TeacherStrongPass123!",
+            },
+        )
+        self.assertEqual(reg_resp.status_code, 302)
+        teacher = User.objects.get(username="teacher_sita")
+        self.assertFalse(teacher.is_staff)
+        self.assertFalse(teacher.is_superuser)
+
+        # 2) Teacher cannot log into Admin Login portal
+        bad_admin_login = self.client.post(
+            reverse("admin_login"),
+            {"login_role": "admin", "username": "teacher_sita", "password": "TeacherStrongPass123!"},
+        )
+        self.assertEqual(bad_admin_login.status_code, 200)
+        self.assertContains(bad_admin_login, "Teacher/User account")
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+        # 3) Teacher logs into Teacher/User Login portal
+        ok_user_login = self.client.post(
+            reverse("user_login"),
+            {"login_role": "user", "username": "teacher_sita", "password": "TeacherStrongPass123!"},
+        )
+        self.assertEqual(ok_user_login.status_code, 302)
+
+        # Teacher CAN access dashboard, dataset update, students, camera, bus logs, absent, reports
+        for route_name in ("dashboard", "student_list", "dataset_enrollment", "dataset_report", "camera", "attendance_list", "bus_trip_logs", "absent_students", "attendance_reports"):
+            resp = self.client.get(reverse(route_name))
+            self.assertEqual(resp.status_code, 200, f"Teacher should access {route_name}")
+
+        dash_html = self.client.get(reverse("dashboard")).content.decode("utf-8")
+        self.assertIn("AI School Bus Students Monitoring System", dash_html)
+        self.assertNotIn(reverse("system_settings"), dash_html)
+        self.assertNotIn(reverse("user_management"), dash_html)
+
+        # Teacher CANNOT access Admin-only routes (403 Forbidden)
+        for admin_route in ("system_settings", "user_management"):
+            self.assertEqual(self.client.get(reverse(admin_route)).status_code, 403)
+        self.assertEqual(self.client.post(reverse("delete_student_biometrics", args=[self.student.pk])).status_code, 403)
+        self.assertEqual(self.client.post(reverse("delete_student", args=[self.student.pk])).status_code, 403)
+        self.assertEqual(self.client.post(reverse("toggle_student_active", args=[self.student.pk])).status_code, 403)
+
+        self.client.logout()
+
+        # 4) Admin registration enforces ADMIN_REGISTRATION_CODE when an admin already exists
+        with override_settings(ADMIN_REGISTRATION_CODE="BUS-ADMIN-999"):
+            bad_reg = self.client.post(
+                reverse("admin_register"),
+                {
+                    "username": "secondadmin",
+                    "first_name": "Second Admin",
+                    "email": "admin2@school.edu",
+                    "password": "AdminStrongPass123!",
+                    "confirm_password": "AdminStrongPass123!",
+                    "admin_code": "WRONG",
+                },
+            )
+            self.assertEqual(bad_reg.status_code, 200)
+            self.assertFalse(User.objects.filter(username="secondadmin").exists())
+
+            ok_reg = self.client.post(
+                reverse("admin_register"),
+                {
+                    "username": "secondadmin",
+                    "first_name": "Second Admin",
+                    "email": "admin2@school.edu",
+                    "password": "AdminStrongPass123!",
+                    "confirm_password": "AdminStrongPass123!",
+                    "admin_code": "BUS-ADMIN-999",
+                },
+            )
+            self.assertEqual(ok_reg.status_code, 302)
+            admin2 = User.objects.get(username="secondadmin")
+            self.assertTrue(admin2.is_superuser)
+            self.assertTrue(admin2.is_staff)
+
+        # Admin cannot log into Teacher/User portal; succeeds in Admin Login
+        bad_user_login = self.client.post(
+            reverse("user_login"),
+            {"login_role": "user", "username": "chiefadmin", "password": "StrongAdminPass123!"},
+        )
+        self.assertEqual(bad_user_login.status_code, 200)
+        self.assertContains(bad_user_login, "Admin account")
+
+        ok_admin_login = self.client.post(
+            reverse("admin_login"),
+            {"login_role": "admin", "username": "chiefadmin", "password": "StrongAdminPass123!"},
+        )
+        self.assertEqual(ok_admin_login.status_code, 302)
+        self.assertEqual(self.client.get(reverse("system_settings")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("user_management")).status_code, 200)
+
 
 
 
