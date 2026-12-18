@@ -9,7 +9,6 @@ urlpatterns = [
     path("user-login/", views.role_login_view, {"default_role": "user"}, name="user_login"),
     path("admin-login/", views.role_login_view, {"default_role": "admin"}, name="admin_login"),
     path("user-register/", views.user_register_view, name="user_register"),
-    path("admin-register/", views.admin_register_view, name="admin_register"),
     path("accounts/users/", views.user_management_view, name="user_management"),
     path("accounts/users/<int:pk>/delete/", views.delete_user_account, name="delete_user_account"),
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),

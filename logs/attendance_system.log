@@ -151,3 +151,27 @@
 [2026-12-18 17:13:53,600] INFO attendance: Marked attendance for anji (2004) on 2026-12-18 (confidence=0.7436693906784058)
 [2026-12-18 17:13:58,125] INFO attendance: Email [PRESENT] sent to 228w1a0531@vrsec.ac.in
 [2026-12-18 17:13:58,148] INFO attendance: [SMS-SIMULATED] To +916302873618: FaceAttend: anji (ID 2004) marked PRESENT on 18-12-2026 at 05:13 PM.
+[2026-12-18 23:10:31,727] INFO attendance: Email [ABSENT] sent to absent2102@gmail.com
+[2026-12-18 23:10:31,728] INFO attendance: [SMS-SIMULATED] To +919123456789: AI School Bus Alert: Absent Student (ID 2102) is marked ABSENT on 18-12-2026. Contact teacher/admin if this is an error.
+[2026-12-18 23:10:31,734] INFO attendance: Email [ABSENT] sent to absent2102@gmail.com
+[2026-12-18 23:10:31,736] INFO attendance: Email [ABSENT] sent to placeholder2103@example.com
+[2026-12-18 23:10:33,029] INFO attendance: Email [PRESENT] sent to present2101@gmail.com
+[2026-12-18 23:10:33,884] INFO attendance: Marked bus LOGIN attendance for Absent Student (2102) on 2026-12-18 (confidence=0.88)
+[2026-12-18 23:10:33,886] INFO attendance: Email [PRESENT] sent to absent2102@gmail.com
+[2026-12-18 23:10:35,550] INFO attendance: Saved calibrated recognition threshold 0.300
+[2026-12-18 23:10:40,042] INFO attendance: Marked bus LOGIN attendance for Karthik New (2099) on 2026-12-18 (confidence=1.0)
+[2026-12-18 23:10:40,045] INFO attendance: Email [PRESENT] sent to karthik2099@gmail.com
+[2026-12-18 23:10:40,935] INFO attendance: Marked bus LOGIN attendance for m.gopi (2001) on 2026-12-18 (confidence=0.82)
+[2026-12-18 23:10:40,940] INFO attendance: Email [PRESENT] sent to gopi@gmail.com
+[2026-12-18 23:10:40,948] INFO attendance: Marked bus LOGIN attendance for s.gopi (2000) on 2026-12-18 (confidence=0.77)
+[2026-12-18 23:10:40,950] WARNING attendance: Failed sending email [PRESENT] to sgopi@gmail.com: SMTP unreachable
+[2026-12-18 23:10:40,952] INFO attendance: Email [PRESENT] sent to sgopi@gmail.com
+[2026-12-18 23:10:40,963] INFO attendance: Marked bus LOGIN attendance for Bus Student (2201) on 2026-12-18 (confidence=0.85)
+[2026-12-18 23:10:40,965] INFO attendance: Email [PRESENT] sent to bus2201@gmail.com
+[2026-12-18 23:10:40,967] INFO attendance: [SMS-SIMULATED] To +919888777666: AI School Bus: Bus Student (ID 2201) LOGIN / PRESENT on 18-12-2026 at 11:10 PM.
+[2026-12-18 23:10:40,972] INFO attendance: Recorded bus LOGOUT for Bus Student (2201) on 2026-12-18 (trip=1)
+[2026-12-18 23:10:40,975] INFO attendance: Email [BUS_LOGOUT] sent to bus2201@gmail.com
+[2026-12-18 23:10:40,975] INFO attendance: [SMS-SIMULATED] To +919888777666: AI School Bus LOGOUT: Bus Student (ID 2201) dropped off on 18-12-2026 at 11:02 PM.
+[2026-12-18 23:10:40,981] INFO attendance: Recorded bus LOGIN for Bus Student (2201) on 2026-12-18 (trip=2)
+[2026-12-18 23:10:40,983] INFO attendance: Email [BUS_LOGIN] sent to bus2201@gmail.com
+[2026-12-18 23:10:40,983] INFO attendance: [SMS-SIMULATED] To +919888777666: AI School Bus LOGIN: Bus Student (ID 2201) boarded bus (Trip #2) on 18-12-2026 at 11:05 PM.

@@ -810,39 +810,11 @@ class SchoolBusLoginLogoutAndRolePermissionsTests(TestCase):
 
         self.client.logout()
 
-        # 4) Admin registration enforces ADMIN_REGISTRATION_CODE when an admin already exists
-        with override_settings(ADMIN_REGISTRATION_CODE="BUS-ADMIN-999"):
-            bad_reg = self.client.post(
-                reverse("admin_register"),
-                {
-                    "username": "secondadmin",
-                    "first_name": "Second Admin",
-                    "email": "admin2@school.edu",
-                    "password": "AdminStrongPass123!",
-                    "confirm_password": "AdminStrongPass123!",
-                    "admin_code": "WRONG",
-                },
-            )
-            self.assertEqual(bad_reg.status_code, 200)
-            self.assertFalse(User.objects.filter(username="secondadmin").exists())
+        # 4) Admin registration & Django /admin/ are completely disabled/hidden
+        self.assertEqual(self.client.get("/admin/").status_code, 404)
+        self.assertEqual(self.client.get("/admin-register/").status_code, 404)
 
-            ok_reg = self.client.post(
-                reverse("admin_register"),
-                {
-                    "username": "secondadmin",
-                    "first_name": "Second Admin",
-                    "email": "admin2@school.edu",
-                    "password": "AdminStrongPass123!",
-                    "confirm_password": "AdminStrongPass123!",
-                    "admin_code": "BUS-ADMIN-999",
-                },
-            )
-            self.assertEqual(ok_reg.status_code, 302)
-            admin2 = User.objects.get(username="secondadmin")
-            self.assertTrue(admin2.is_superuser)
-            self.assertTrue(admin2.is_staff)
-
-        # Admin cannot log into Teacher/User portal; succeeds in Admin Login
+        # Admin cannot log into Teacher/User portal; succeeds in Admin Login and accesses Admin-only routes
         bad_user_login = self.client.post(
             reverse("user_login"),
             {"login_role": "user", "username": "chiefadmin", "password": "StrongAdminPass123!"},
@@ -857,6 +829,8 @@ class SchoolBusLoginLogoutAndRolePermissionsTests(TestCase):
         self.assertEqual(ok_admin_login.status_code, 302)
         self.assertEqual(self.client.get(reverse("system_settings")).status_code, 200)
         self.assertEqual(self.client.get(reverse("user_management")).status_code, 200)
+        admin_dash_html = self.client.get(reverse("dashboard")).content.decode("utf-8")
+        self.assertNotIn('href="/admin/"', admin_dash_html)
 
 
 

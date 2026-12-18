@@ -191,16 +191,3 @@ class TeacherRegistrationForm(forms.Form):
         if p1:
             validate_password(p1)
         return cleaned
-
-
-class AdminRegistrationForm(TeacherRegistrationForm):
-    first_name = forms.CharField(
-        label="Admin Full Name",
-        max_length=150,
-        widget=forms.TextInput(attrs={"class": "form-control", "placeholder": "e.g. Transport Admin"}),
-    )
-    admin_code = forms.CharField(
-        label="Admin Authorization Code",
-        required=False,
-        widget=forms.PasswordInput(attrs={"class": "form-control", "placeholder": "Required unless logged in as Admin"}),
-    )

@@ -3,7 +3,6 @@ import csv
 from datetime import date, timedelta
 from functools import wraps
 import hashlib
-import hmac
 import json
 import logging
 from pathlib import Path
@@ -26,7 +25,6 @@ from django.views.decorators.http import require_POST
 
 from .forms import (
     AddFaceSamplesForm,
-    AdminRegistrationForm,
     StudentEditForm,
     StudentRegistrationForm,
     SystemSettingsForm,
@@ -1274,50 +1272,6 @@ def user_register_view(request):
     else:
         form = TeacherRegistrationForm()
     return render(request, "attendance/register_user.html", {"form": form})
-
-
-def admin_register_view(request):
-    User = get_user_model()
-    admin_exists = User.objects.filter(Q(is_superuser=True) | Q(is_staff=True)).exists()
-    configured_code = getattr(settings, "ADMIN_REGISTRATION_CODE", "")
-    viewer_is_admin = is_admin_user(request.user)
-    registration_open = viewer_is_admin or (not admin_exists) or bool(configured_code)
-
-    if request.method == "POST":
-        form = AdminRegistrationForm(request.POST)
-        if not registration_open:
-            form.add_error(
-                None,
-                "Admin registration is restricted. Sign in as an existing Admin or configure ADMIN_REGISTRATION_CODE in .env.",
-            )
-        elif form.is_valid():
-            provided_code = form.cleaned_data.get("admin_code", "").strip()
-            if not viewer_is_admin and admin_exists:
-                if not configured_code or not hmac.compare_digest(provided_code, configured_code):
-                    form.add_error("admin_code", "Invalid Admin Authorization Code.")
-            if not form.errors:
-                User.objects.create_superuser(
-                    username=form.cleaned_data["username"],
-                    first_name=form.cleaned_data["first_name"],
-                    email=form.cleaned_data["email"],
-                    password=form.cleaned_data["password"],
-                )
-                messages.success(request, "Admin account registered successfully.")
-                return redirect("user_management" if viewer_is_admin else "admin_login")
-    else:
-        form = AdminRegistrationForm()
-
-    return render(
-        request,
-        "attendance/register_admin.html",
-        {
-            "form": form,
-            "viewer_is_admin": viewer_is_admin,
-            "admin_exists": admin_exists,
-            "code_required": (not viewer_is_admin and admin_exists),
-            "registration_open": registration_open,
-        },
-    )
 
 
 @admin_required
