@@ -65,6 +65,19 @@ def _upsert_role_account(
     return "created", username
 
 
+def sync_static_admin_account() -> tuple[str, str]:
+    """Create or update the fixed static Admin account (admin / Admin@123)."""
+    username = getattr(settings, "STATIC_ADMIN_USERNAME", "admin")
+    password = getattr(settings, "STATIC_ADMIN_PASSWORD", "Admin@123")
+    return _upsert_role_account(
+        username=username,
+        email="admin@schoolbus.local",
+        password=password,
+        is_admin=True,
+        first_name="Transport Admin",
+    )
+
+
 def sync_configured_admin_account(*, use_static_fallback: bool = True) -> tuple[str, str]:
     """
     Create or update the fixed Admin account from DJANGO_SUPERUSER_* env vars

@@ -41,7 +41,7 @@ from .models import (
     SystemSettings,
     UnknownDetectionLog,
 )
-from .services.admin_account_service import sync_configured_admin_account, sync_static_teacher_account
+from .services.admin_account_service import sync_static_admin_account, sync_static_teacher_account
 from .services.dataset_processor import DatasetProcessor, import_mapped_students
 from .services.embedding_service import (
     aggregate_embeddings,
@@ -1230,7 +1230,7 @@ def role_login_view(request, default_role: str = "user"):
 
     if request.method == "POST":
         if active_role == "admin":
-            sync_configured_admin_account()
+            sync_static_admin_account()
         else:
             sync_static_teacher_account()
         raw_username = request.POST.get("username", "").strip()
