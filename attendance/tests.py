@@ -16,6 +16,7 @@ from attendance.models import (
     DatasetProcessingRun,
     EmailLog,
     FaceSample,
+    SmsLog,
     Student,
     SystemSettings,
     UnknownDetectionLog,
@@ -27,7 +28,17 @@ from attendance.services.embedding_service import (
     calibrate_similarity_threshold,
     rebuild_student_embedding,
 )
-from attendance.services.email_service import retry_email_log
+from attendance.services.email_service import (
+    is_smtp_configured,
+    retry_email_log,
+    send_absent_email_notification,
+    send_test_email,
+)
+from attendance.services.sms_service import (
+    normalize_phone_number,
+    send_absent_sms_notification,
+    send_attendance_sms_notification,
+)
 from attendance.services.face_detection import FaceDetectionService, FaceValidationError, QualityThresholds
 from attendance.services.face_recognition import FaceRecognitionService
 from attendance.services.recognition_service import LiveRecognitionService, TemporalConsistencyTracker
@@ -531,6 +542,156 @@ class NewPersonBrowserApiAndPwaTests(TestCase):
             user.refresh_from_db()
             self.assertTrue(user.check_password("UpdatedPassword456!"))
             self.assertEqual(user.email, "render2@example.com")
+
+
+class AbsentNotificationAndSmsTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.admin = User.objects.create_user(username="notifyadmin", password="secret")
+        self.client.force_login(self.admin)
+
+        self.present_student = Student.objects.create(
+            student_id="2101",
+            full_name="Present Student",
+            email="present2101@gmail.com",
+            phone_number="+919876543210",
+            is_active=True,
+        )
+        self.absent_student = Student.objects.create(
+            student_id="2102",
+            full_name="Absent Student",
+            email="absent2102@gmail.com",
+            phone_number="+919123456789",
+            is_active=True,
+        )
+        self.placeholder_student = Student.objects.create(
+            student_id="2103",
+            full_name="Placeholder Student",
+            email="placeholder2103@example.com",
+            phone_number="",
+            is_active=True,
+        )
+        self.today = timezone.localdate()
+        self.attendance = Attendance.objects.create(
+            student=self.present_student,
+            date=self.today,
+            confidence=0.81,
+            status="PRESENT",
+            email_sent=False,
+        )
+
+    def test_phone_number_normalization(self):
+        self.assertEqual(normalize_phone_number("9876543210"), "+919876543210")
+        self.assertEqual(normalize_phone_number("+91 98765-43210"), "+919876543210")
+        self.assertEqual(normalize_phone_number(""), "")
+        with self.assertRaises(ValueError):
+            normalize_phone_number("123")
+
+    @override_settings(
+        EMAIL_BACKEND="django.core.mail.backends.smtp.EmailBackend",
+        EMAIL_HOST_USER="yourgmail@gmail.com",
+        EMAIL_HOST_PASSWORD="your-16-character-app-password",
+    )
+    def test_smtp_placeholder_guard_rejects_unconfigured_and_example_email(self):
+        self.assertFalse(is_smtp_configured())
+        log = send_absent_email_notification(self.absent_student, target_date=self.today)
+        self.assertEqual(log.status, "FAILED")
+        self.assertIn("not configured", log.error_message)
+
+        with override_settings(
+            EMAIL_HOST_USER="real.sender@gmail.com",
+            EMAIL_HOST_PASSWORD="abcdefghijklmnop",
+        ):
+            self.assertTrue(is_smtp_configured())
+            ex_log = send_absent_email_notification(self.placeholder_student, target_date=self.today)
+            self.assertEqual(ex_log.status, "FAILED")
+            self.assertIn("@example.com", ex_log.error_message)
+
+    def test_absent_students_view_and_notifications(self):
+        resp = self.client.get(reverse("absent_students"), {"date": self.today.isoformat()})
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Absent Student")
+        self.assertNotContains(resp, "Present Student")
+
+        mail.outbox.clear()
+        single_resp = self.client.post(
+            reverse("notify_absent_student", args=[self.absent_student.pk]),
+            {"date": self.today.isoformat(), "channel": "both"},
+        )
+        self.assertEqual(single_resp.status_code, 302)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("Marked Absent", mail.outbox[0].subject)
+        self.assertEqual(EmailLog.objects.filter(student=self.absent_student, notification_type="ABSENT", status="SENT").count(), 1)
+        self.assertEqual(SmsLog.objects.filter(student=self.absent_student, notification_type="ABSENT", status="SIMULATED").count(), 1)
+
+        mail.outbox.clear()
+        bulk_resp = self.client.post(
+            reverse("notify_all_absent"),
+            {"date": self.today.isoformat(), "channel": "email"},
+        )
+        self.assertEqual(bulk_resp.status_code, 302)
+        # absent_student + placeholder_student (locmem backend allows sending in tests)
+        self.assertEqual(len(mail.outbox), 2)
+
+    def test_present_attendance_resend_and_test_email(self):
+        mail.outbox.clear()
+        resend_resp = self.client.post(
+            reverse("notify_present_attendance", args=[self.attendance.pk]),
+            {"channel": "email"},
+        )
+        self.assertEqual(resend_resp.status_code, 302)
+        self.attendance.refresh_from_db()
+        self.assertTrue(self.attendance.email_sent)
+        self.assertEqual(len(mail.outbox), 1)
+
+        ok, _msg = send_test_email("verify@gmail.com")
+        self.assertTrue(ok)
+        self.assertEqual(len(mail.outbox), 2)
+
+    @override_settings(
+        SMS_PROVIDER="twilio",
+        TWILIO_ACCOUNT_SID="AC123",
+        TWILIO_AUTH_TOKEN="tok123",
+        TWILIO_FROM_NUMBER="+15005550006",
+        SMS_AUTO_SEND_ON_PRESENT=True,
+    )
+    def test_twilio_sms_delivery_mocked_on_present_attendance(self):
+        mock_resp = MagicMock()
+        mock_resp.read.return_value = b'{"sid": "SM999"}'
+        mock_resp.__enter__.return_value = mock_resp
+        mock_resp.__exit__.return_value = False
+
+        with patch("attendance.services.sms_service.urllib.request.urlopen", return_value=mock_resp) as mock_url:
+            att, created = mark_attendance(
+                student=self.absent_student,
+                confidence=0.88,
+            )
+            self.assertTrue(created)
+            att.refresh_from_db()
+            self.assertTrue(att.sms_sent)
+            self.assertEqual(mock_url.call_count, 1)
+            sms_log = SmsLog.objects.filter(attendance=att, notification_type="PRESENT").first()
+            self.assertIsNotNone(sms_log)
+            self.assertEqual(sms_log.status, "SENT")
+            self.assertEqual(sms_log.provider_message_id, "SM999")
+
+    @override_settings(SMS_PROVIDER="fast2sms", FAST2SMS_API_KEY="f2s_key")
+    def test_fast2sms_absent_sms_mocked(self):
+        mock_resp = MagicMock()
+        mock_resp.read.return_value = b'{"return": true, "request_id": "REQ42"}'
+        mock_resp.__enter__.return_value = mock_resp
+        mock_resp.__exit__.return_value = False
+
+        with patch("attendance.services.sms_service.urllib.request.urlopen", return_value=mock_resp):
+            sms_log = send_absent_sms_notification(self.absent_student, target_date=self.today)
+            self.assertEqual(sms_log.status, "SENT")
+            self.assertEqual(sms_log.provider, "fast2sms")
+            self.assertEqual(sms_log.provider_message_id, "REQ42")
+
+        sms_logs_page = self.client.get(reverse("sms_logs"))
+        self.assertEqual(sms_logs_page.status_code, 200)
+        self.assertContains(sms_logs_page, "Absent Student")
+
 
 
 

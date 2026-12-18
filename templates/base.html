@@ -36,8 +36,10 @@
       <a class="sidebar-link {% if url_name == 'dataset_report' %}active{% endif %}" href="{% url 'dataset_report' %}"><i class="bi bi-file-earmark-bar-graph"></i> Dataset Report</a>
       <a class="sidebar-link {% if url_name == 'camera' %}active{% endif %}" href="{% url 'camera' %}"><i class="bi bi-camera-video"></i> Live Recognition</a>
       <a class="sidebar-link {% if url_name == 'attendance_list' %}active{% endif %}" href="{% url 'attendance_list' %}"><i class="bi bi-calendar-check"></i> Attendance Records</a>
+      <a class="sidebar-link {% if url_name == 'absent_students' %}active{% endif %}" href="{% url 'absent_students' %}"><i class="bi bi-person-x"></i> Absent Students</a>
       <a class="sidebar-link {% if url_name == 'attendance_reports' %}active{% endif %}" href="{% url 'attendance_reports' %}"><i class="bi bi-graph-up"></i> Reports</a>
       <a class="sidebar-link {% if url_name == 'email_logs' %}active{% endif %}" href="{% url 'email_logs' %}"><i class="bi bi-envelope-paper"></i> Email Logs</a>
+      <a class="sidebar-link {% if url_name == 'sms_logs' %}active{% endif %}" href="{% url 'sms_logs' %}"><i class="bi bi-chat-dots"></i> SMS Logs</a>
       <a class="sidebar-link {% if url_name == 'system_settings' %}active{% endif %}" href="{% url 'system_settings' %}"><i class="bi bi-sliders"></i> System Settings</a>
     </nav>
     <div class="p-3 border-top border-secondary border-opacity-25 small text-secondary">
@@ -60,8 +62,10 @@
         <a class="sidebar-link {% if url_name == 'dataset_report' %}active{% endif %}" href="{% url 'dataset_report' %}"><i class="bi bi-file-earmark-bar-graph"></i> Dataset Report</a>
         <a class="sidebar-link {% if url_name == 'camera' %}active{% endif %}" href="{% url 'camera' %}"><i class="bi bi-camera-video"></i> Live Recognition</a>
         <a class="sidebar-link {% if url_name == 'attendance_list' %}active{% endif %}" href="{% url 'attendance_list' %}"><i class="bi bi-calendar-check"></i> Attendance Records</a>
+        <a class="sidebar-link {% if url_name == 'absent_students' %}active{% endif %}" href="{% url 'absent_students' %}"><i class="bi bi-person-x"></i> Absent Students</a>
         <a class="sidebar-link {% if url_name == 'attendance_reports' %}active{% endif %}" href="{% url 'attendance_reports' %}"><i class="bi bi-graph-up"></i> Reports</a>
         <a class="sidebar-link {% if url_name == 'email_logs' %}active{% endif %}" href="{% url 'email_logs' %}"><i class="bi bi-envelope-paper"></i> Email Logs</a>
+        <a class="sidebar-link {% if url_name == 'sms_logs' %}active{% endif %}" href="{% url 'sms_logs' %}"><i class="bi bi-chat-dots"></i> SMS Logs</a>
         <a class="sidebar-link {% if url_name == 'system_settings' %}active{% endif %}" href="{% url 'system_settings' %}"><i class="bi bi-sliders"></i> System Settings</a>
       </nav>
     </div>

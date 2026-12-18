@@ -1,10 +1,26 @@
+from datetime import date
 import logging
 from django.conf import settings
 from django.core.mail import send_mail
 from django.utils import timezone
-from attendance.models import Attendance, EmailLog
+from attendance.models import Attendance, EmailLog, Student
 
 logger = logging.getLogger("attendance")
+
+_PLACEHOLDER_USERS = {"", "yourgmail@gmail.com"}
+_PLACEHOLDER_PASSWORDS = {"", "your-16-character-app-password"}
+
+
+def is_using_smtp_backend() -> bool:
+    return settings.EMAIL_BACKEND.endswith("smtp.EmailBackend")
+
+
+def is_smtp_configured() -> bool:
+    if not is_using_smtp_backend():
+        return True
+    user = (settings.EMAIL_HOST_USER or "").strip()
+    password = (settings.EMAIL_HOST_PASSWORD or "").strip()
+    return user not in _PLACEHOLDER_USERS and password not in _PLACEHOLDER_PASSWORDS
 
 
 def build_attendance_email_content(attendance: Attendance) -> tuple[str, str]:
@@ -25,8 +41,41 @@ def build_attendance_email_content(attendance: Attendance) -> tuple[str, str]:
     return subject, body
 
 
+def build_absent_email_content(student: Student, target_date: date) -> tuple[str, str]:
+    subject = f"Attendance Alert: Marked Absent ({target_date.strftime('%d-%m-%Y')})"
+    body = (
+        f"Dear {student.full_name},\n\n"
+        "You have not been marked present for today's attendance session.\n\n"
+        f"Student Name: {student.full_name}\n"
+        f"Student ID: {student.student_id}\n"
+        f"Date: {target_date.strftime('%d-%m-%Y')}\n"
+        "Attendance Status: ABSENT\n\n"
+        "If this is an error, please contact your faculty or administrator.\n\n"
+        "Regards,\n"
+        "Face Recognition Attendance Monitoring System"
+    )
+    return subject, body
+
+
 def _dispatch_email_log(email_log: EmailLog) -> EmailLog:
     email_log.attempts += 1
+
+    if is_using_smtp_backend():
+        if not is_smtp_configured():
+            email_log.status = "FAILED"
+            email_log.error_message = (
+                "Gmail SMTP credentials are not configured (set EMAIL_HOST_USER and Google App Password)."
+            )
+            email_log.save(update_fields=["status", "error_message", "attempts"])
+            return email_log
+        if email_log.recipient_email.lower().endswith("@example.com"):
+            email_log.status = "FAILED"
+            email_log.error_message = (
+                "Fictional @example.com address cannot receive real email. Edit student email first."
+            )
+            email_log.save(update_fields=["status", "error_message", "attempts"])
+            return email_log
+
     try:
         sent_count = send_mail(
             subject=email_log.subject,
@@ -42,21 +91,20 @@ def _dispatch_email_log(email_log: EmailLog) -> EmailLog:
             email_log.save(update_fields=["status", "error_message", "attempts", "sent_at"])
             if email_log.attendance_id:
                 Attendance.objects.filter(pk=email_log.attendance_id).update(email_sent=True)
-            logger.info("Attendance email sent to %s", email_log.recipient_email)
+            logger.info("Email [%s] sent to %s", email_log.notification_type, email_log.recipient_email)
         else:
             email_log.status = "FAILED"
-            email_log.error_message = "SMTP backend returned 0 messages sent."
+            email_log.error_message = "Email backend returned 0 messages sent."
             email_log.save(update_fields=["status", "error_message", "attempts"])
     except Exception as exc:
         email_log.status = "FAILED"
         email_log.error_message = str(exc)
         email_log.save(update_fields=["status", "error_message", "attempts"])
-        logger.warning("Failed sending attendance email to %s: %s", email_log.recipient_email, exc)
+        logger.warning("Failed sending email [%s] to %s: %s", email_log.notification_type, email_log.recipient_email, exc)
     return email_log
 
 
 def send_attendance_notification(attendance: Attendance) -> EmailLog | None:
-    """Send email notification once for a daily attendance record and persist delivery status."""
     if attendance.email_sent:
         return None
     if EmailLog.objects.filter(attendance=attendance, status="SENT").exists():
@@ -67,6 +115,8 @@ def send_attendance_notification(attendance: Attendance) -> EmailLog | None:
     email_log = EmailLog.objects.create(
         attendance=attendance,
         student=attendance.student,
+        notification_type="PRESENT",
+        target_date=attendance.date,
         recipient_email=attendance.student.email,
         subject=subject,
         body=body,
@@ -75,8 +125,39 @@ def send_attendance_notification(attendance: Attendance) -> EmailLog | None:
     return _dispatch_email_log(email_log)
 
 
+def send_absent_email_notification(student: Student, target_date: date | None = None) -> EmailLog:
+    day = target_date or timezone.localdate()
+    subject, body = build_absent_email_content(student, day)
+    email_log = EmailLog.objects.create(
+        attendance=None,
+        student=student,
+        notification_type="ABSENT",
+        target_date=day,
+        recipient_email=student.email,
+        subject=subject,
+        body=body,
+        status="PENDING",
+    )
+    return _dispatch_email_log(email_log)
+
+
+def send_test_email(recipient_email: str) -> tuple[bool, str]:
+    if is_using_smtp_backend() and not is_smtp_configured():
+        return False, "Gmail SMTP credentials are not configured in .env / environment variables."
+    try:
+        sent = send_mail(
+            subject="FaceAttend AI - SMTP Test Email",
+            message="Your Gmail SMTP notification configuration is working properly.",
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[recipient_email],
+            fail_silently=False,
+        )
+        return (sent > 0), ("Test email sent successfully." if sent > 0 else "SMTP returned 0 sent.")
+    except Exception as exc:
+        return False, str(exc)
+
+
 def retry_email_log(email_log: EmailLog) -> EmailLog:
-    """Retry sending a failed or pending attendance notification."""
     if email_log.status == "SENT":
         return email_log
     return _dispatch_email_log(email_log)

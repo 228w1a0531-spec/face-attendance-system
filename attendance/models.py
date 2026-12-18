@@ -6,6 +6,7 @@ class Student(models.Model):
     student_id = models.CharField(max_length=30, unique=True)
     full_name = models.CharField(max_length=150)
     email = models.EmailField(unique=True)
+    phone_number = models.CharField(max_length=20, blank=True, default="")
     folder_name = models.CharField(max_length=100, blank=True, default="")
     embedding = models.JSONField(null=True, blank=True)
     valid_sample_count = models.PositiveIntegerField(default=0)
@@ -59,6 +60,7 @@ class Attendance(models.Model):
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="PRESENT")
     confidence = models.FloatField(null=True, blank=True)
     email_sent = models.BooleanField(default=False)
+    sms_sent = models.BooleanField(default=False)
 
     class Meta:
         constraints = [
@@ -76,6 +78,11 @@ class EmailLog(models.Model):
         ("SENT", "Sent"),
         ("FAILED", "Failed"),
     ]
+    TYPE_CHOICES = [
+        ("PRESENT", "Present"),
+        ("ABSENT", "Absent"),
+        ("TEST", "Test"),
+    ]
     attendance = models.ForeignKey(
         Attendance,
         on_delete=models.CASCADE,
@@ -84,6 +91,8 @@ class EmailLog(models.Model):
         blank=True,
     )
     student = models.ForeignKey(Student, on_delete=models.CASCADE, related_name="email_logs")
+    notification_type = models.CharField(max_length=15, choices=TYPE_CHOICES, default="PRESENT")
+    target_date = models.DateField(null=True, blank=True, db_index=True)
     recipient_email = models.EmailField()
     subject = models.CharField(max_length=255)
     body = models.TextField()
@@ -97,7 +106,46 @@ class EmailLog(models.Model):
         ordering = ["-created_at"]
 
     def __str__(self):
-        return f"{self.recipient_email} - {self.status} ({self.created_at:%Y-%m-%d %H:%M})"
+        return f"{self.recipient_email} [{self.notification_type}] - {self.status}"
+
+
+class SmsLog(models.Model):
+    STATUS_CHOICES = [
+        ("PENDING", "Pending"),
+        ("SENT", "Sent"),
+        ("SIMULATED", "Simulated (Console)"),
+        ("FAILED", "Failed"),
+    ]
+    TYPE_CHOICES = [
+        ("PRESENT", "Present"),
+        ("ABSENT", "Absent"),
+        ("TEST", "Test"),
+    ]
+    attendance = models.ForeignKey(
+        Attendance,
+        on_delete=models.CASCADE,
+        related_name="sms_logs",
+        null=True,
+        blank=True,
+    )
+    student = models.ForeignKey(Student, on_delete=models.CASCADE, related_name="sms_logs")
+    notification_type = models.CharField(max_length=15, choices=TYPE_CHOICES, default="PRESENT")
+    target_date = models.DateField(null=True, blank=True, db_index=True)
+    phone_number = models.CharField(max_length=20)
+    message = models.TextField()
+    provider = models.CharField(max_length=20, default="console")
+    status = models.CharField(max_length=15, choices=STATUS_CHOICES, default="PENDING")
+    provider_message_id = models.CharField(max_length=120, blank=True, default="")
+    error_message = models.TextField(blank=True, default="")
+    attempts = models.PositiveIntegerField(default=0)
+    sent_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.phone_number} [{self.notification_type}] - {self.status}"
 
 
 class UnknownDetectionLog(models.Model):

@@ -47,6 +47,8 @@
           <th>Confidence</th>
           <th>Status</th>
           <th>Email</th>
+          <th>SMS</th>
+          <th>Notify</th>
         </tr>
       </thead>
       <tbody>
@@ -66,9 +68,34 @@
               <span class="badge text-bg-secondary">Not confirmed</span>
             {% endif %}
           </td>
+          <td>
+            {% if row.sms_sent %}
+              <span class="badge text-bg-info">Sent</span>
+            {% elif row.student.phone_number %}
+              <span class="badge text-bg-secondary">Not sent</span>
+            {% else %}
+              <span class="text-muted small">No mobile</span>
+            {% endif %}
+          </td>
+          <td class="text-nowrap">
+            <form method="post" action="{% url 'notify_present_attendance' row.pk %}" class="d-inline">
+              {% csrf_token %}
+              <input type="hidden" name="channel" value="email">
+              <button type="submit" class="btn btn-sm btn-outline-primary" title="Send / Resend Present Email">
+                <i class="bi bi-envelope"></i>
+              </button>
+            </form>
+            <form method="post" action="{% url 'notify_present_attendance' row.pk %}" class="d-inline">
+              {% csrf_token %}
+              <input type="hidden" name="channel" value="sms">
+              <button type="submit" class="btn btn-sm btn-outline-success" title="Send / Resend Present SMS" {% if not row.student.phone_number %}disabled{% endif %}>
+                <i class="bi bi-chat-dots"></i>
+              </button>
+            </form>
+          </td>
         </tr>
         {% empty %}
-        <tr><td colspan="8" class="text-center text-muted py-4">No attendance records found.</td></tr>
+        <tr><td colspan="10" class="text-center text-muted py-4">No attendance records found.</td></tr>
         {% endfor %}
       </tbody>
     </table>

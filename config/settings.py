@@ -193,6 +193,15 @@ EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", EMAIL_HOST_USER or "noreply@localhost")
 EMAIL_TIMEOUT = int(os.getenv("EMAIL_TIMEOUT", "15"))
 
+# SMS Notification Settings (supported providers: console, twilio, fast2sms)
+SMS_PROVIDER = os.getenv("SMS_PROVIDER", "console").strip().lower()
+SMS_AUTO_SEND_ON_PRESENT = os.getenv("SMS_AUTO_SEND_ON_PRESENT", "True").lower() == "true"
+DEFAULT_COUNTRY_CODE = os.getenv("DEFAULT_COUNTRY_CODE", "+91").strip()
+TWILIO_ACCOUNT_SID = os.getenv("TWILIO_ACCOUNT_SID", "").strip()
+TWILIO_AUTH_TOKEN = os.getenv("TWILIO_AUTH_TOKEN", "").strip()
+TWILIO_FROM_NUMBER = os.getenv("TWILIO_FROM_NUMBER", "").strip()
+FAST2SMS_API_KEY = os.getenv("FAST2SMS_API_KEY", "").strip()
+
 FACE_MATCH_THRESHOLD = float(os.getenv("FACE_MATCH_THRESHOLD", "0.40"))
 TEMPORAL_CONSISTENCY_FRAMES = int(os.getenv("TEMPORAL_CONSISTENCY_FRAMES", "3"))
 RECOGNITION_COOLDOWN_SECONDS = int(os.getenv("RECOGNITION_COOLDOWN_SECONDS", "5"))

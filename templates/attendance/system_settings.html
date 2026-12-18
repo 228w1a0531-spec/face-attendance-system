@@ -61,14 +61,35 @@
       <p class="small text-muted mb-0"><code>{{ models_status.recognizer_path }}</code></p>
     </div>
 
-    <div class="card p-4">
+    <div class="card p-4 mb-4">
       <h5 class="mb-3">Gmail SMTP Configuration</h5>
-      <ul class="list-unstyled small mb-0">
+      <ul class="list-unstyled small mb-3">
         <li><strong>Backend:</strong> <code>{{ smtp_info.backend }}</code></li>
         <li><strong>Host / Port:</strong> {{ smtp_info.host }}:{{ smtp_info.port }} (TLS={{ smtp_info.use_tls }})</li>
         <li><strong>Host User:</strong> {{ smtp_info.user }}</li>
         <li><strong>App Password:</strong> {% if smtp_info.password_configured %}<span class="badge text-bg-success">Configured via .env</span>{% else %}<span class="badge text-bg-warning">Not configured</span>{% endif %}</li>
       </ul>
+      <form method="post" action="{% url 'test_email' %}" class="row g-2 align-items-end">
+        {% csrf_token %}
+        <div class="col-sm-8">
+          <label class="form-label small fw-semibold mb-1">Send Test Email</label>
+          <input type="email" name="test_email" class="form-control form-control-sm" placeholder="Enter your real Gmail address" required>
+        </div>
+        <div class="col-sm-4">
+          <button type="submit" class="btn btn-sm btn-primary w-100">Send Test Email</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="card p-4">
+      <h5 class="mb-3">Mobile SMS Configuration</h5>
+      <ul class="list-unstyled small mb-0">
+        <li><strong>Provider:</strong> <code>{{ sms_info.provider }}</code></li>
+        <li><strong>Status:</strong> {% if sms_info.configured %}<span class="badge text-bg-success">Configured</span>{% else %}<span class="badge text-bg-warning">Console / Simulated Mode</span>{% endif %}</li>
+        <li><strong>Auto SMS on Present:</strong> {{ sms_info.auto_send }}</li>
+        <li><strong>Default Country Code:</strong> <code>{{ sms_info.default_country_code }}</code></li>
+      </ul>
+      <p class="small text-muted mt-2 mb-0">Set <code>SMS_PROVIDER=twilio</code> or <code>fast2sms</code> with API credentials in <code>.env</code> for live mobile SMS delivery.</p>
     </div>
   </div>
 </div>

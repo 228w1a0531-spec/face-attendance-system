@@ -32,6 +32,7 @@ from .models import (
     DatasetProcessingRun,
     EmailLog,
     FaceSample,
+    SmsLog,
     Student,
     SystemSettings,
     UnknownDetectionLog,
@@ -42,7 +43,13 @@ from .services.embedding_service import (
     calibrate_similarity_threshold,
     rebuild_student_embedding,
 )
-from .services.email_service import retry_email_log
+from .services.email_service import (
+    is_smtp_configured,
+    retry_email_log,
+    send_absent_email_notification,
+    send_attendance_notification,
+    send_test_email,
+)
 from .services.face_detection import (
     FaceValidationError,
     make_thumbnail_data_url,
@@ -51,6 +58,12 @@ from .services.face_detection import (
 from .services.face_engine import get_face_engine
 from .services.face_recognition import verify_recognizer_model
 from .services.recognition_service import get_live_recognition_service
+from .services.sms_service import (
+    is_sms_provider_configured,
+    retry_sms_log,
+    send_absent_sms_notification,
+    send_attendance_sms_notification,
+)
 
 logger = logging.getLogger("attendance")
 _camera_lock = threading.Lock()
@@ -232,6 +245,11 @@ def dashboard(request):
         "unknown_today_count": UnknownDetectionLog.objects.filter(detected_at__date=today).count(),
         "unknown_total_count": UnknownDetectionLog.objects.count(),
         "failed_emails_count": EmailLog.objects.filter(status="FAILED").count(),
+        "failed_sms_count": SmsLog.objects.filter(status="FAILED").count(),
+        "smtp_configured": is_smtp_configured(),
+        "sms_provider": settings.SMS_PROVIDER,
+        "sms_configured": is_sms_provider_configured(),
+        "today_iso": today.isoformat(),
         "recent": Attendance.objects.select_related("student")[:8],
         "latest_run": DatasetProcessingRun.objects.first(),
         "models_status": _models_status(),
@@ -255,6 +273,7 @@ def student_list(request):
             Q(student_id__icontains=query)
             | Q(full_name__icontains=query)
             | Q(email__icontains=query)
+            | Q(phone_number__icontains=query)
             | Q(folder_name__icontains=query)
         )
     if status_filter == "enrolled":
@@ -886,7 +905,7 @@ def email_logs(request):
             "page_obj": page_obj,
             "status_filter": status_filter,
             "query": query,
-            "smtp_configured": bool(settings.EMAIL_HOST_USER and settings.EMAIL_HOST_PASSWORD),
+            "smtp_configured": is_smtp_configured(),
         },
     )
 
@@ -901,6 +920,214 @@ def retry_email_view(request, pk: int):
     else:
         messages.error(request, f"Retry failed for {updated.recipient_email}: {updated.error_message}")
     return redirect("email_logs")
+
+
+@login_required
+def absent_students_list(request):
+    today = timezone.localdate()
+    date_str = request.GET.get("date", "").strip()
+    query = request.GET.get("q", "").strip()
+    try:
+        selected_date = date.fromisoformat(date_str) if date_str else today
+    except ValueError:
+        selected_date = today
+
+    present_ids = set(
+        Attendance.objects.filter(date=selected_date).values_list("student_id", flat=True)
+    )
+    qs = Student.objects.filter(is_active=True).exclude(pk__in=present_ids).order_by("student_id")
+    if query:
+        qs = qs.filter(
+            Q(student_id__icontains=query)
+            | Q(full_name__icontains=query)
+            | Q(email__icontains=query)
+            | Q(phone_number__icontains=query)
+        )
+
+    sent_email_ids = set(
+        EmailLog.objects.filter(
+            notification_type="ABSENT", target_date=selected_date, status="SENT"
+        ).values_list("student_id", flat=True)
+    )
+    sent_sms_ids = set(
+        SmsLog.objects.filter(
+            notification_type="ABSENT", target_date=selected_date, status__in=["SENT", "SIMULATED"]
+        ).values_list("student_id", flat=True)
+    )
+
+    paginator = Paginator(qs, 20)
+    page_obj = paginator.get_page(request.GET.get("page"))
+    for st in page_obj:
+        st.absent_email_sent = st.pk in sent_email_ids
+        st.absent_sms_sent = st.pk in sent_sms_ids
+
+    return render(
+        request,
+        "attendance/absent_students.html",
+        {
+            "page_obj": page_obj,
+            "selected_date": selected_date.isoformat(),
+            "query": query,
+            "absent_total": qs.count(),
+            "present_total": len(present_ids),
+            "smtp_configured": is_smtp_configured(),
+            "sms_provider": settings.SMS_PROVIDER,
+            "sms_configured": is_sms_provider_configured(),
+        },
+    )
+
+
+@login_required
+@require_POST
+def notify_absent_student(request, pk: int):
+    student = get_object_or_404(Student, pk=pk)
+    channel = request.POST.get("channel", "email")
+    date_str = request.POST.get("date", "").strip()
+    try:
+        target_date = date.fromisoformat(date_str) if date_str else timezone.localdate()
+    except ValueError:
+        target_date = timezone.localdate()
+
+    if channel in {"email", "both"}:
+        elog = send_absent_email_notification(student, target_date=target_date)
+        if elog.status == "SENT":
+            messages.success(request, f"Absent alert email sent to {student.full_name} ({elog.recipient_email}).")
+        else:
+            messages.error(request, f"Absent email failed for {student.full_name}: {elog.error_message}")
+
+    if channel in {"sms", "both"}:
+        slog = send_absent_sms_notification(student, target_date=target_date)
+        if slog.status == "SENT":
+            messages.success(request, f"Absent SMS sent to {student.full_name} ({slog.phone_number}).")
+        elif slog.status == "SIMULATED":
+            messages.info(request, f"Absent SMS simulated for {student.full_name} ({slog.phone_number}). Configure SMS_PROVIDER for real carrier SMS.")
+        else:
+            messages.error(request, f"Absent SMS failed for {student.full_name}: {slog.error_message}")
+
+    next_url = request.POST.get("next", "")
+    if next_url == "dashboard":
+        return redirect("dashboard")
+    return redirect(f"{redirect('absent_students').url}?date={target_date.isoformat()}")
+
+
+@login_required
+@require_POST
+def notify_all_absent(request):
+    channel = request.POST.get("channel", "email")
+    date_str = request.POST.get("date", "").strip()
+    try:
+        target_date = date.fromisoformat(date_str) if date_str else timezone.localdate()
+    except ValueError:
+        target_date = timezone.localdate()
+
+    present_ids = Attendance.objects.filter(date=target_date).values_list("student_id", flat=True)
+    absent_students = list(Student.objects.filter(is_active=True).exclude(pk__in=present_ids))
+
+    email_sent, email_failed = 0, 0
+    sms_sent, sms_sim, sms_failed = 0, 0, 0
+    for st in absent_students:
+        if channel in {"email", "both"}:
+            elog = send_absent_email_notification(st, target_date=target_date)
+            if elog.status == "SENT":
+                email_sent += 1
+            else:
+                email_failed += 1
+        if channel in {"sms", "both"}:
+            if not st.phone_number:
+                sms_failed += 1
+                continue
+            slog = send_absent_sms_notification(st, target_date=target_date)
+            if slog.status == "SENT":
+                sms_sent += 1
+            elif slog.status == "SIMULATED":
+                sms_sim += 1
+            else:
+                sms_failed += 1
+
+    parts = []
+    if channel in {"email", "both"}:
+        parts.append(f"Emails -> Sent: {email_sent}, Failed: {email_failed}")
+    if channel in {"sms", "both"}:
+        parts.append(f"SMS -> Sent: {sms_sent}, Simulated: {sms_sim}, Failed/Missing Phone: {sms_failed}")
+    messages.info(request, f"Absent notifications ({target_date.isoformat()}): " + " | ".join(parts))
+    return redirect(f"{redirect('absent_students').url}?date={target_date.isoformat()}")
+
+
+@login_required
+@require_POST
+def notify_present_attendance(request, pk: int):
+    record = get_object_or_404(Attendance.objects.select_related("student"), pk=pk)
+    channel = request.POST.get("channel", "email")
+
+    if channel in {"email", "both"}:
+        # Allow explicit resend even if an earlier attempt failed
+        if record.email_sent:
+            messages.info(request, f"Present email already sent for {record.student.full_name}.")
+        else:
+            elog = send_attendance_notification(record)
+            if elog and elog.status == "SENT":
+                messages.success(request, f"Present email sent to {record.student.email}.")
+            elif elog:
+                messages.error(request, f"Present email failed: {elog.error_message}")
+
+    if channel in {"sms", "both"}:
+        if not record.student.phone_number:
+            messages.error(request, f"{record.student.full_name} has no mobile number configured.")
+        elif record.sms_sent:
+            messages.info(request, f"Present SMS already sent for {record.student.full_name}.")
+        else:
+            slog = send_attendance_sms_notification(record)
+            if slog and slog.status == "SENT":
+                messages.success(request, f"Present SMS sent to {slog.phone_number}.")
+            elif slog and slog.status == "SIMULATED":
+                messages.info(request, f"Present SMS simulated for {slog.phone_number} (SMS_PROVIDER=console).")
+            elif slog:
+                messages.error(request, f"Present SMS failed: {slog.error_message}")
+
+    return redirect("attendance_list")
+
+
+@login_required
+def sms_logs(request):
+    status_filter = request.GET.get("status", "all")
+    query = request.GET.get("q", "").strip()
+
+    qs = SmsLog.objects.select_related("student", "attendance").order_by("-created_at")
+    if status_filter in {"SENT", "SIMULATED", "FAILED", "PENDING"}:
+        qs = qs.filter(status=status_filter)
+    if query:
+        qs = qs.filter(
+            Q(phone_number__icontains=query)
+            | Q(student__full_name__icontains=query)
+            | Q(student__student_id__icontains=query)
+        )
+
+    page_obj = Paginator(qs, 20).get_page(request.GET.get("page"))
+    return render(
+        request,
+        "attendance/sms_logs.html",
+        {
+            "page_obj": page_obj,
+            "status_filter": status_filter,
+            "query": query,
+            "sms_provider": settings.SMS_PROVIDER,
+            "sms_configured": is_sms_provider_configured(),
+        },
+    )
+
+
+@login_required
+@require_POST
+def retry_sms_view(request, pk: int):
+    log = get_object_or_404(SmsLog, pk=pk)
+    updated = retry_sms_log(log)
+    if updated.status == "SENT":
+        messages.success(request, f"SMS sent to {updated.phone_number}.")
+    elif updated.status == "SIMULATED":
+        messages.info(request, f"SMS simulated for {updated.phone_number} (SMS_PROVIDER=console).")
+    else:
+        messages.error(request, f"SMS retry failed for {updated.phone_number}: {updated.error_message}")
+    return redirect("sms_logs")
 
 
 @login_required
@@ -932,7 +1159,28 @@ def system_settings_view(request):
                 "port": settings.EMAIL_PORT,
                 "use_tls": settings.EMAIL_USE_TLS,
                 "user": settings.EMAIL_HOST_USER or "(not set)",
-                "password_configured": bool(settings.EMAIL_HOST_PASSWORD),
+                "password_configured": is_smtp_configured(),
+            },
+            "sms_info": {
+                "provider": settings.SMS_PROVIDER,
+                "configured": is_sms_provider_configured(),
+                "auto_on_present": settings.SMS_AUTO_SEND_ON_PRESENT,
+                "country_code": settings.DEFAULT_COUNTRY_CODE,
             },
         },
     )
+
+
+@login_required
+@require_POST
+def test_email_view(request):
+    recipient = request.POST.get("test_email", "").strip()
+    if not recipient:
+        messages.error(request, "Enter a recipient email address to send a test email.")
+        return redirect("system_settings")
+    ok, detail = send_test_email(recipient)
+    if ok:
+        messages.success(request, f"Test email sent to {recipient}. {detail}")
+    else:
+        messages.error(request, f"Test email failed: {detail}")
+    return redirect("system_settings")

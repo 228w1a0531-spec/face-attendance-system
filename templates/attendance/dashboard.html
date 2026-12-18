@@ -98,12 +98,12 @@
     <div class="card kpi-card p-3 h-100">
       <div class="d-flex justify-content-between align-items-start">
         <div>
-          <div class="stat-label">Failed Emails</div>
-          <div class="stat-value text-secondary mt-1">{{ failed_emails_count }}</div>
+          <div class="stat-label">Failed Emails / SMS</div>
+          <div class="stat-value text-secondary mt-1">{{ failed_emails_count }} / {{ failed_sms_count }}</div>
         </div>
         <div class="kpi-icon bg-secondary bg-opacity-10 text-secondary"><i class="bi bi-envelope-exclamation-fill"></i></div>
       </div>
-      <div class="small text-muted mt-2"><a href="{% url 'email_logs' %}" class="text-decoration-none">View logs</a></div>
+      <div class="small text-muted mt-2"><a href="{% url 'email_logs' %}" class="text-decoration-none">Emails</a> &middot; <a href="{% url 'sms_logs' %}" class="text-decoration-none">SMS logs</a></div>
     </div>
   </div>
 </div>
@@ -143,10 +143,49 @@
   </div>
   <div class="col-lg-6">
     <div class="card p-3 h-100">
-      <h6 class="fw-bold mb-3"><i class="bi bi-clock-history text-danger me-1"></i>Absent Today</h6>
-      <div class="d-flex flex-wrap gap-2">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h6 class="fw-bold mb-0"><i class="bi bi-clock-history text-danger me-1"></i>Absent Today ({{ absent_students|length }})</h6>
+        <div class="d-flex gap-1">
+          <form method="post" action="{% url 'notify_all_absent' %}" class="d-inline">
+            {% csrf_token %}
+            <input type="hidden" name="date" value="{{ today_iso }}">
+            <input type="hidden" name="channel" value="email">
+            <button type="submit" class="btn btn-sm btn-outline-primary" {% if not absent_students %}disabled{% endif %}>
+              <i class="bi bi-envelope me-1"></i>Email All
+            </button>
+          </form>
+          <a href="{% url 'absent_students' %}" class="btn btn-sm btn-outline-danger">Manage Absent</a>
+        </div>
+      </div>
+      <div class="d-flex flex-column gap-2" style="max-height:220px; overflow-y:auto;">
         {% for st in absent_students %}
-          <span class="badge rounded-pill text-bg-light border text-dark px-3 py-2">{{ st.full_name }} ({{ st.student_id }})</span>
+          <div class="d-flex justify-content-between align-items-center border rounded px-2 py-1 bg-light">
+            <div class="small">
+              <span class="fw-semibold">{{ st.full_name }}</span>
+              <span class="text-muted">({{ st.student_id }})</span>
+              {% if st.phone_number %}<span class="text-muted ms-1">&middot; {{ st.phone_number }}</span>{% endif %}
+            </div>
+            <div class="d-flex gap-1">
+              <form method="post" action="{% url 'notify_absent_student' st.pk %}" class="d-inline">
+                {% csrf_token %}
+                <input type="hidden" name="date" value="{{ today_iso }}">
+                <input type="hidden" name="channel" value="email">
+                <input type="hidden" name="next" value="dashboard">
+                <button type="submit" class="btn btn-sm btn-outline-primary py-0 px-2" title="Send Absent Email">
+                  <i class="bi bi-envelope"></i>
+                </button>
+              </form>
+              <form method="post" action="{% url 'notify_absent_student' st.pk %}" class="d-inline">
+                {% csrf_token %}
+                <input type="hidden" name="date" value="{{ today_iso }}">
+                <input type="hidden" name="channel" value="sms">
+                <input type="hidden" name="next" value="dashboard">
+                <button type="submit" class="btn btn-sm btn-outline-success py-0 px-2" title="Send Absent SMS" {% if not st.phone_number %}disabled{% endif %}>
+                  <i class="bi bi-chat-dots"></i>
+                </button>
+              </form>
+            </div>
+          </div>
         {% empty %}
           <span class="text-muted small">All active students are present today.</span>
         {% endfor %}
@@ -171,6 +210,7 @@
           <th>Confidence</th>
           <th>Status</th>
           <th>Email</th>
+          <th>SMS</th>
         </tr>
       </thead>
       <tbody>
@@ -189,9 +229,18 @@
               <span class="badge text-bg-secondary">Pending / Failed</span>
             {% endif %}
           </td>
+          <td>
+            {% if row.sms_sent %}
+              <span class="badge text-bg-info">Sent</span>
+            {% elif row.student.phone_number %}
+              <span class="badge text-bg-secondary">Not sent</span>
+            {% else %}
+              <span class="text-muted small">-</span>
+            {% endif %}
+          </td>
         </tr>
         {% empty %}
-        <tr><td colspan="7" class="text-center text-muted py-4">No attendance records yet.</td></tr>
+        <tr><td colspan="8" class="text-center text-muted py-4">No attendance records yet.</td></tr>
         {% endfor %}
       </tbody>
     </table>

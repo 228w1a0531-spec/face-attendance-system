@@ -7,9 +7,9 @@
     <p class="text-muted mb-0">Track Gmail SMTP attendance notifications and retry failed deliveries without losing attendance records.</p>
   </div>
   {% if not smtp_configured %}
-    <span class="badge text-bg-warning p-2">SMTP credentials not set in .env</span>
+    <span class="badge text-bg-warning p-2">Gmail SMTP not configured or placeholder in .env</span>
   {% else %}
-    <span class="badge text-bg-success p-2">SMTP credentials configured</span>
+    <span class="badge text-bg-success p-2">Gmail SMTP configured</span>
   {% endif %}
 </div>
 
@@ -41,6 +41,7 @@
       <thead>
         <tr>
           <th>Student</th>
+          <th>Type</th>
           <th>Recipient</th>
           <th>Subject</th>
           <th>Status</th>
@@ -54,6 +55,7 @@
         {% for log in page_obj %}
         <tr>
           <td>{{ log.student.full_name }} ({{ log.student.student_id }})</td>
+          <td><span class="badge text-bg-light border text-dark">{{ log.notification_type }}</span></td>
           <td>{{ log.recipient_email }}</td>
           <td>{{ log.subject }}</td>
           <td>
@@ -80,7 +82,7 @@
           </td>
         </tr>
         {% empty %}
-        <tr><td colspan="8" class="text-center text-muted py-4">No email logs recorded yet.</td></tr>
+        <tr><td colspan="9" class="text-center text-muted py-4">No email logs recorded yet.</td></tr>
         {% endfor %}
       </tbody>
     </table>

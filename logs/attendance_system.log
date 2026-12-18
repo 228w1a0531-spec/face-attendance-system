@@ -91,3 +91,63 @@
 [2026-12-17 16:47:43,613] INFO attendance: Marked attendance for s.gopi (2000) on 2026-12-17 (confidence=0.77)
 [2026-12-17 16:47:43,615] WARNING attendance: Failed sending attendance email to sgopi@gmail.com: SMTP unreachable
 [2026-12-17 16:47:43,617] INFO attendance: Attendance email sent to sgopi@gmail.com
+[2026-12-17 18:48:52,777] INFO attendance: Saved calibrated recognition threshold 0.300
+[2026-12-17 18:48:56,962] INFO attendance: Marked attendance for Karthik New (2099) on 2026-12-17 (confidence=1.0)
+[2026-12-17 18:48:56,986] INFO attendance: Attendance email sent to karthik2099@gmail.com
+[2026-12-17 18:48:57,763] INFO attendance: Marked attendance for m.gopi (2001) on 2026-12-17 (confidence=0.82)
+[2026-12-17 18:48:57,769] INFO attendance: Attendance email sent to gopi@gmail.com
+[2026-12-17 18:48:57,776] INFO attendance: Marked attendance for s.gopi (2000) on 2026-12-17 (confidence=0.77)
+[2026-12-17 18:48:57,778] WARNING attendance: Failed sending attendance email to sgopi@gmail.com: SMTP unreachable
+[2026-12-17 18:48:57,780] INFO attendance: Attendance email sent to sgopi@gmail.com
+[2026-12-17 19:54:32,489] INFO attendance: Saved calibrated recognition threshold 0.300
+[2026-12-17 19:54:37,053] INFO attendance: Marked attendance for Karthik New (2099) on 2026-12-17 (confidence=1.0)
+[2026-12-17 19:54:37,085] INFO attendance: Attendance email sent to karthik2099@gmail.com
+[2026-12-17 19:54:37,842] INFO attendance: Marked attendance for m.gopi (2001) on 2026-12-17 (confidence=0.82)
+[2026-12-17 19:54:37,844] INFO attendance: Attendance email sent to gopi@gmail.com
+[2026-12-17 19:54:37,853] INFO attendance: Marked attendance for s.gopi (2000) on 2026-12-17 (confidence=0.77)
+[2026-12-17 19:54:37,854] WARNING attendance: Failed sending attendance email to sgopi@gmail.com: SMTP unreachable
+[2026-12-17 19:54:37,856] INFO attendance: Attendance email sent to sgopi@gmail.com
+[2026-12-17 19:56:02,773] INFO attendance: Saved calibrated recognition threshold 0.300
+[2026-12-17 19:56:06,723] INFO attendance: Marked attendance for Karthik New (2099) on 2026-12-17 (confidence=1.0)
+[2026-12-17 19:56:06,748] INFO attendance: Attendance email sent to karthik2099@gmail.com
+[2026-12-17 19:56:07,484] INFO attendance: Marked attendance for m.gopi (2001) on 2026-12-17 (confidence=0.82)
+[2026-12-17 19:56:07,486] INFO attendance: Attendance email sent to gopi@gmail.com
+[2026-12-17 19:56:07,492] INFO attendance: Marked attendance for s.gopi (2000) on 2026-12-17 (confidence=0.77)
+[2026-12-17 19:56:07,492] WARNING attendance: Failed sending attendance email to sgopi@gmail.com: SMTP unreachable
+[2026-12-17 19:56:07,495] INFO attendance: Attendance email sent to sgopi@gmail.com
+[2026-12-17 22:03:43,155] INFO attendance: Saved calibrated recognition threshold 0.300
+[2026-12-17 22:03:47,353] INFO attendance: Marked attendance for Karthik New (2099) on 2026-12-17 (confidence=1.0)
+[2026-12-17 22:03:47,372] INFO attendance: Attendance email sent to karthik2099@gmail.com
+[2026-12-17 22:03:48,120] INFO attendance: Marked attendance for m.gopi (2001) on 2026-12-17 (confidence=0.82)
+[2026-12-17 22:03:48,122] INFO attendance: Attendance email sent to gopi@gmail.com
+[2026-12-17 22:03:48,129] INFO attendance: Marked attendance for s.gopi (2000) on 2026-12-17 (confidence=0.77)
+[2026-12-17 22:03:48,129] WARNING attendance: Failed sending attendance email to sgopi@gmail.com: SMTP unreachable
+[2026-12-17 22:03:48,132] INFO attendance: Attendance email sent to sgopi@gmail.com
+[2026-12-18 16:52:29,807] INFO attendance: Saved calibrated recognition threshold 0.300
+[2026-12-18 16:52:35,666] INFO attendance: Marked attendance for Karthik New (2099) on 2026-12-18 (confidence=1.0)
+[2026-12-18 16:52:35,716] INFO attendance: Email [PRESENT] sent to karthik2099@gmail.com
+[2026-12-18 16:52:36,901] INFO attendance: Marked attendance for m.gopi (2001) on 2026-12-18 (confidence=0.82)
+[2026-12-18 16:52:36,903] INFO attendance: Email [PRESENT] sent to gopi@gmail.com
+[2026-12-18 16:52:36,910] INFO attendance: Marked attendance for s.gopi (2000) on 2026-12-18 (confidence=0.77)
+[2026-12-18 16:52:36,912] WARNING attendance: Failed sending email [PRESENT] to sgopi@gmail.com: SMTP unreachable
+[2026-12-18 16:52:36,914] INFO attendance: Email [PRESENT] sent to sgopi@gmail.com
+[2026-12-18 16:53:00,976] INFO attendance: Email [ABSENT] sent to absent2102@gmail.com
+[2026-12-18 16:53:00,979] INFO attendance: [SMS-SIMULATED] To +919123456789: FaceAttend Alert: Absent Student (ID 2102) is marked ABSENT on 18-12-2026. Contact admin if this is an error.
+[2026-12-18 16:53:00,987] INFO attendance: Email [ABSENT] sent to absent2102@gmail.com
+[2026-12-18 16:53:00,988] INFO attendance: Email [ABSENT] sent to placeholder2103@example.com
+[2026-12-18 16:53:03,346] INFO attendance: Email [PRESENT] sent to present2101@gmail.com
+[2026-12-18 16:53:06,794] INFO attendance: Marked attendance for Absent Student (2102) on 2026-12-18 (confidence=0.88)
+[2026-12-18 16:53:06,801] INFO attendance: Email [PRESENT] sent to absent2102@gmail.com
+[2026-12-18 16:53:14,433] INFO attendance: Saved calibrated recognition threshold 0.300
+[2026-12-18 16:53:29,716] INFO attendance: Marked attendance for Karthik New (2099) on 2026-12-18 (confidence=1.0)
+[2026-12-18 16:53:29,746] INFO attendance: Email [PRESENT] sent to karthik2099@gmail.com
+[2026-12-18 16:53:35,373] INFO attendance: Marked attendance for m.gopi (2001) on 2026-12-18 (confidence=0.82)
+[2026-12-18 16:53:35,380] INFO attendance: Email [PRESENT] sent to gopi@gmail.com
+[2026-12-18 16:53:35,396] INFO attendance: Marked attendance for s.gopi (2000) on 2026-12-18 (confidence=0.77)
+[2026-12-18 16:53:35,400] WARNING attendance: Failed sending email [PRESENT] to sgopi@gmail.com: SMTP unreachable
+[2026-12-18 16:53:35,406] INFO attendance: Email [PRESENT] sent to sgopi@gmail.com
+[2026-12-18 17:13:52,061] INFO attendance: Loaded OpenCV YuNet face detector from C:\Users\nomul\Downloads\face_attendance_system_dataset_module\face_attendance_system\models\face_detection_yunet_2023mar.onnx
+[2026-12-18 17:13:52,423] INFO attendance: Loaded OpenCV SFace face recognizer from C:\Users\nomul\Downloads\face_attendance_system_dataset_module\face_attendance_system\models\face_recognition_sface_2021dec.onnx
+[2026-12-18 17:13:53,600] INFO attendance: Marked attendance for anji (2004) on 2026-12-18 (confidence=0.7436693906784058)
+[2026-12-18 17:13:58,125] INFO attendance: Email [PRESENT] sent to 228w1a0531@vrsec.ac.in
+[2026-12-18 17:13:58,148] INFO attendance: [SMS-SIMULATED] To +916302873618: FaceAttend: anji (ID 2004) marked PRESENT on 18-12-2026 at 05:13 PM.

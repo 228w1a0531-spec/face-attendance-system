@@ -41,6 +41,7 @@
           <th>Full Name</th>
           <th>Source</th>
           <th>Email</th>
+          <th>Mobile</th>
           <th>Samples</th>
           <th>Embedding</th>
           <th>Status</th>
@@ -59,6 +60,7 @@
               <span class="badge text-bg-warning" title="Update to a real email for Gmail delivery">Placeholder</span>
             {% endif %}
           </td>
+          <td class="small">{{ st.phone_number|default:"-" }}</td>
           <td>{{ st.valid_sample_count }}</td>
           <td>
             {% if st.has_embedding %}

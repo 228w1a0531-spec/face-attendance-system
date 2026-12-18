@@ -5,6 +5,7 @@ from .models import (
     DatasetProcessingRun,
     EmailLog,
     FaceSample,
+    SmsLog,
     Student,
     SystemSettings,
     UnknownDetectionLog,
@@ -13,8 +14,8 @@ from .models import (
 
 @admin.register(Student)
 class StudentAdmin(admin.ModelAdmin):
-    list_display = ("student_id", "full_name", "email", "folder_name", "valid_sample_count", "is_active", "created_at")
-    search_fields = ("student_id", "full_name", "email", "folder_name")
+    list_display = ("student_id", "full_name", "email", "phone_number", "folder_name", "valid_sample_count", "is_active", "created_at")
+    search_fields = ("student_id", "full_name", "email", "phone_number", "folder_name")
     list_filter = ("is_active",)
 
 
@@ -33,9 +34,16 @@ class AttendanceAdmin(admin.ModelAdmin):
 
 @admin.register(EmailLog)
 class EmailLogAdmin(admin.ModelAdmin):
-    list_display = ("student", "recipient_email", "status", "attempts", "sent_at", "created_at")
+    list_display = ("student", "notification_type", "recipient_email", "status", "attempts", "sent_at", "created_at")
     search_fields = ("student__student_id", "student__full_name", "recipient_email")
-    list_filter = ("status",)
+    list_filter = ("status", "notification_type")
+
+
+@admin.register(SmsLog)
+class SmsLogAdmin(admin.ModelAdmin):
+    list_display = ("student", "notification_type", "phone_number", "provider", "status", "attempts", "sent_at")
+    search_fields = ("student__student_id", "student__full_name", "phone_number")
+    list_filter = ("status", "provider", "notification_type")
 
 
 @admin.register(UnknownDetectionLog)

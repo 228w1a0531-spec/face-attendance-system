@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% block title %}Absent Students - FaceAttend AI{% endblock %}
+{% block page_title %}Absent Students & Alerts{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h5 class="mb-0 fw-bold">Absent Students for {{ selected_date }}</h5>
+        <small class="text-muted">
+            Present: <span class="fw-semibold text-success">{{ present_total }}</span> |
+            Absent: <span class="fw-semibold text-danger">{{ absent_total }}</span>
+        </small>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <form method="post" action="{% url 'notify_all_absent' %}" class="d-inline">
+            {% csrf_token %}
+            <input type="hidden" name="date" value="{{ selected_date|date:'Y-m-d' }}">
+            <input type="hidden" name="channel" value="email">
+            <button type="submit" class="btn btn-primary btn-sm" {% if absent_total == 0 %}disabled{% endif %}>
+                <i class="bi bi-envelope-exclamation me-1"></i>Send Absent Email to All
+            </button>
+        </form>
+        <form method="post" action="{% url 'notify_all_absent' %}" class="d-inline">
+            {% csrf_token %}
+            <input type="hidden" name="date" value="{{ selected_date|date:'Y-m-d' }}">
+            <input type="hidden" name="channel" value="sms">
+            <button type="submit" class="btn btn-outline-success btn-sm" {% if absent_total == 0 %}disabled{% endif %}>
+                <i class="bi bi-chat-dots me-1"></i>Send Absent SMS to All
+            </button>
+        </form>
+        <form method="post" action="{% url 'notify_all_absent' %}" class="d-inline">
+            {% csrf_token %}
+            <input type="hidden" name="date" value="{{ selected_date|date:'Y-m-d' }}">
+            <input type="hidden" name="channel" value="both">
+            <button type="submit" class="btn btn-dark btn-sm" {% if absent_total == 0 %}disabled{% endif %}>
+                <i class="bi bi-send-check me-1"></i>Send Both (Email + SMS)
+            </button>
+        </form>
+    </div>
+</div>
+
+{% if not smtp_configured or not sms_configured %}
+<div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2 small">
+    <div>
+        {% if not smtp_configured %}
+        <div><i class="bi bi-exclamation-triangle me-1"></i><strong>Gmail SMTP not configured</strong> (or placeholder active) — real emails require <code>EMAIL_HOST_USER</code> &amp; <code>EMAIL_HOST_PASSWORD</code> (Google App Password) and real student emails.</div>
+        {% endif %}
+        {% if not sms_configured %}
+        <div><i class="bi bi-info-circle me-1"></i><strong>SMS mode: {{ sms_provider }}</strong> — mobile SMS alerts are logged as <code>SIMULATED</code> until you configure <code>SMS_PROVIDER=twilio</code> or <code>fast2sms</code> in <code>.env</code>.</div>
+        {% endif %}
+    </div>
+    <a href="{% url 'system_settings' %}" class="btn btn-sm btn-outline-dark">Open Settings</a>
+</div>
+{% endif %}
+
+<div class="card p-3 mb-3">
+    <form method="get" class="row g-2 align-items-end">
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold mb-1">Attendance Date</label>
+            <input type="date" name="date" value="{{ selected_date|date:'Y-m-d' }}" class="form-control">
+        </div>
+        <div class="col-md-5">
+            <label class="form-label small fw-semibold mb-1">Search Student</label>
+            <input type="text" name="q" value="{{ query }}" class="form-control" placeholder="Search by ID, name, email or mobile">
+        </div>
+        <div class="col-md-3 d-flex gap-2">
+            <button type="submit" class="btn btn-primary w-100"><i class="bi bi-search me-1"></i>Filter</button>
+            <a href="{% url 'absent_students' %}" class="btn btn-outline-secondary">Today</a>
+        </div>
+    </form>
+</div>
+
+<div class="card p-3">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Student ID</th>
+                    <th>Name</th>
+                    <th>Email</th>
+                    <th>Mobile</th>
+                    <th>Alert Status</th>
+                    <th class="text-end">Send Notification</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for st in page_obj %}
+                <tr>
+                    <td><span class="badge bg-light text-dark border">{{ st.student_id }}</span></td>
+                    <td class="fw-semibold">{{ st.full_name }}</td>
+                    <td class="small">{{ st.email }}</td>
+                    <td class="small">{{ st.phone_number|default:"-" }}</td>
+                    <td>
+                        {% if st.absent_email_sent %}
+                            <span class="badge bg-success-subtle text-success">Email Sent</span>
+                        {% else %}
+                            <span class="badge bg-secondary-subtle text-secondary">Email Not Sent</span>
+                        {% endif %}
+                        {% if st.absent_sms_sent %}
+                            <span class="badge bg-info-subtle text-info">SMS Logged</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end text-nowrap">
+                        <form method="post" action="{% url 'notify_absent_student' st.pk %}" class="d-inline">
+                            {% csrf_token %}
+                            <input type="hidden" name="date" value="{{ selected_date|date:'Y-m-d' }}">
+                            <input type="hidden" name="channel" value="email">
+                            <button type="submit" class="btn btn-sm btn-outline-primary" title="Send Absent Email">
+                                <i class="bi bi-envelope"></i> Email
+                            </button>
+                        </form>
+                        <form method="post" action="{% url 'notify_absent_student' st.pk %}" class="d-inline">
+                            {% csrf_token %}
+                            <input type="hidden" name="date" value="{{ selected_date|date:'Y-m-d' }}">
+                            <input type="hidden" name="channel" value="sms">
+                            <button type="submit" class="btn btn-sm btn-outline-success" title="Send Absent SMS" {% if not st.phone_number %}disabled{% endif %}>
+                                <i class="bi bi-chat-dots"></i> SMS
+                            </button>
+                        </form>
+                        <a href="{% url 'edit_student' st.pk %}" class="btn btn-sm btn-outline-secondary" title="Edit Email / Mobile">
+                            <i class="bi bi-pencil"></i>
+                        </a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="6" class="text-center text-muted py-4">
+                        <i class="bi bi-check-circle text-success fs-4 d-block mb-1"></i>
+                        No absent students found for {{ selected_date }}.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if page_obj.has_other_pages %}
+    <nav class="mt-3">
+        <ul class="pagination pagination-sm justify-content-end mb-0">
+            {% if page_obj.has_previous %}
+            <li class="page-item">
+                <a class="page-link" href="?page={{ page_obj.previous_page_number }}&date={{ selected_date|date:'Y-m-d' }}&q={{ query|urlencode }}">Previous</a>
+            </li>
+            {% endif %}
+            <li class="page-item disabled"><span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span></li>
+            {% if page_obj.has_next %}
+            <li class="page-item">
+                <a class="page-link" href="?page={{ page_obj.next_page_number }}&date={{ selected_date|date:'Y-m-d' }}&q={{ query|urlencode }}">Next</a>
+            </li>
+            {% endif %}
+        </ul>
+    </nav>
+    {% endif %}
+</div>
+{% endblock %}

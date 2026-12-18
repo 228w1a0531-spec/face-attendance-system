@@ -46,6 +46,7 @@ class Command(BaseCommand):
                     "student_id": st.student_id,
                     "full_name": st.full_name,
                     "email": st.email,
+                    "phone_number": st.phone_number,
                     "folder_name": st.folder_name,
                     "is_active": st.is_active,
                     "embedding": st.embedding,
@@ -79,6 +80,7 @@ class Command(BaseCommand):
                     defaults={
                         "full_name": item["full_name"],
                         "email": item["email"],
+                        "phone_number": item.get("phone_number", ""),
                         "folder_name": item.get("folder_name", ""),
                         "is_active": item.get("is_active", True),
                     },

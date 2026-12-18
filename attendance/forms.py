@@ -2,6 +2,7 @@ from pathlib import Path
 from django import forms
 from django.conf import settings
 from .models import Student, SystemSettings
+from .services.sms_service import normalize_phone_number
 
 
 class MultipleFileInput(forms.ClearableFileInput):
@@ -48,12 +49,22 @@ class StudentRegistrationForm(forms.ModelForm):
 
     class Meta:
         model = Student
-        fields = ["student_id", "full_name", "email"]
+        fields = ["student_id", "full_name", "email", "phone_number"]
         widgets = {
             "student_id": forms.TextInput(attrs={"class": "form-control", "placeholder": "e.g. 2015"}),
             "full_name": forms.TextInput(attrs={"class": "form-control", "placeholder": "e.g. Karthik Reddy"}),
             "email": forms.EmailInput(attrs={"class": "form-control", "placeholder": "student@gmail.com"}),
+            "phone_number": forms.TextInput(attrs={"class": "form-control", "placeholder": "e.g. 9876543210 or +919876543210"}),
         }
+
+    def clean_phone_number(self):
+        raw = self.cleaned_data.get("phone_number", "")
+        if not raw.strip():
+            return ""
+        try:
+            return normalize_phone_number(raw)
+        except ValueError as exc:
+            raise forms.ValidationError(str(exc))
 
     def clean_face_images(self):
         files = self.files.getlist("face_images")
@@ -65,13 +76,23 @@ class StudentRegistrationForm(forms.ModelForm):
 class StudentEditForm(forms.ModelForm):
     class Meta:
         model = Student
-        fields = ["student_id", "full_name", "email", "is_active"]
+        fields = ["student_id", "full_name", "email", "phone_number", "is_active"]
         widgets = {
             "student_id": forms.TextInput(attrs={"class": "form-control"}),
             "full_name": forms.TextInput(attrs={"class": "form-control"}),
             "email": forms.EmailInput(attrs={"class": "form-control"}),
+            "phone_number": forms.TextInput(attrs={"class": "form-control", "placeholder": "e.g. +919876543210"}),
             "is_active": forms.CheckboxInput(attrs={"class": "form-check-input"}),
         }
+
+    def clean_phone_number(self):
+        raw = self.cleaned_data.get("phone_number", "")
+        if not raw.strip():
+            return ""
+        try:
+            return normalize_phone_number(raw)
+        except ValueError as exc:
+            raise forms.ValidationError(str(exc))
 
 
 class AddFaceSamplesForm(forms.Form):
